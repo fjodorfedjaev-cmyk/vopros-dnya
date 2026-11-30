@@ -10,7 +10,7 @@
 //
 // Запуск:
 //   node server.js &          (раздаёт сайт на localhost:8099; база не нужна)
-//   TEST_SUPABASE_URL=https://….supabase.co TEST_SUPABASE_KEY=sb_publishable_… [TS_KEY=1x00000000000000000000AA] node auth-flow.js
+//   NODE_USE_ENV_PROXY=1 (если сеть через прокси) TEST_SUPABASE_URL=https://….supabase.co TEST_SUPABASE_KEY=sb_publishable_… [TS_KEY=1x00000000000000000000AA] node auth-flow.js
 const { chromium } = require('playwright');
 const SITE = 'http://localhost:8099/';
 const URL_ = process.env.TEST_SUPABASE_URL, KEY = process.env.TEST_SUPABASE_KEY, TS = process.env.TS_KEY || '';
@@ -57,7 +57,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.waitForSelector('h1:text("Проверь почту")', { timeout: 20000 });
   ok((await p.locator('.card').innerText()).includes(EMAIL), '1 «Проверь почту» с адресом');
   const t1 = (await p.locator('.card .btn').innerText());
-  ok(/Отправить ещё раз · 0:5\d/.test(t1) && await p.locator('.card .btn').isDisabled(), '1 «Отправить ещё раз» неактивна, таймер: ' + t1);
+  ok(/Отправить ещё раз · (1:00|0:5\d)/.test(t1) && await p.locator('.card .btn').isDisabled(), '1 «Отправить ещё раз» неактивна, таймер: ' + t1);
   await shot('2_check');
   const tok1 = await tokens(EMAIL);
   ok(tok1 && tok1.confirmation_token && !tok1.confirmed, '1 письмо ушло, почта ещё не подтверждена');

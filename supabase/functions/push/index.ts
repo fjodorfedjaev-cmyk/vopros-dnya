@@ -10,7 +10,11 @@ import { sendPush, vapidKey, b64u } from './webpush.js';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false }
 });
-const SITE = 'https://fjodorfedjaev-cmyk.github.io/vopros-dnya/';
+// Ссылки в уведомлениях — относительные: помощник сайта (sw.js) открывает их на том адресе, где сайт установлен.
+// Поэтому при смене домена функцию менять не нужно.
+const SITE = './';
+// «Контакт» отправителя для служб уведомлений (VAPID). Не обязан совпадать с адресом сайта.
+const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') || 'https://fjodorfedjaev-cmyk.github.io/vopros-dnya/';
 const cache: { secret?: string; vapid?: { key: CryptoKey; publicKey: string; subject: string } } = {};
 
 function one(data: unknown) { return Array.isArray(data) ? data[0] : data; }
@@ -33,7 +37,7 @@ async function vapid() {
     await db.rpc('push_vapid_store', { p_public: pub, p_private: jwk.d });
     row = one((await db.rpc('push_vapid_keys')).data) as { pub?: string; priv?: string };
   }
-  cache.vapid = { key: await vapidKey(row!.pub!, row!.priv!), publicKey: row!.pub!, subject: SITE };
+  cache.vapid = { key: await vapidKey(row!.pub!, row!.priv!), publicKey: row!.pub!, subject: VAPID_SUBJECT };
   return cache.vapid;
 }
 

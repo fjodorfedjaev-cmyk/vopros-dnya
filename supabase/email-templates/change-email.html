@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ru"><body style="margin:0;padding:0;background:#f4f1ee">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ee;padding:24px 12px">
+<tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:14px;padding:28px 24px;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1d1b1a">
+<tr><td style="font-size:22px;font-weight:700;padding-bottom:12px">Подтверди новую почту</td></tr>
+<tr><td style="font-size:16px;line-height:1.55;padding-bottom:22px">Ты хочешь сменить почту в «Вопросе дня» на этот адрес. Нажми кнопку, чтобы подтвердить.</td></tr>
+<tr><td style="padding-bottom:22px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#C4500B;color:#ffffff;text-decoration:none;font-weight:600;font-size:16px;padding:13px 22px;border-radius:9px">Подтвердить новую почту</a></td></tr>
+<tr><td style="font-size:14px;line-height:1.5;color:#6b625b;padding-bottom:10px">Если это был не ты — не нажимай и напиши нам.</td></tr>
+<tr><td style="font-size:13px;line-height:1.5;color:#8f8983">Кнопка не нажимается? Скопируй ссылку в браузер:<br><a href="{{ .ConfirmationURL }}" style="color:#C4500B;word-break:break-all">{{ .ConfirmationURL }}</a></td></tr>
+<tr><td style="font-size:13px;color:#8f8983;padding-top:18px;border-top:1px solid #eee5de">«Вопрос дня» · <a href="{{ .SiteURL }}" style="color:#8f8983">{{ .SiteURL }}</a></td></tr>
+</table>
+</td></tr></table>
+</body></html>
