@@ -10,7 +10,7 @@ window.APP_CONFIG = {
   SITE_URL: 'https://fjodorfedjaev-cmyk.github.io/vopros-dnya/',
   // Капча Cloudflare Turnstile: публичный Site Key (не секрет). Пусто — капчи на сайте нет.
   // Secret Key вставляется только в Supabase → Authentication → Attack Protection, сюда — никогда.
-  TURNSTILE_SITE_KEY: '',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAGZVp3qB6Aep5zwF',
   // Почта для вопросов и просьб удалить аккаунт (показывается в Правилах и Политике). Пусто — «скоро появится».
-  CONTACT_EMAIL: ''
+  CONTACT_EMAIL: 'support@vopros-dnya.com'
 };

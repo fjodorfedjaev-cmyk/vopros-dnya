@@ -1330,7 +1330,7 @@
     var key = CFG.TURNSTILE_SITE_KEY;
     if (!key) return { node: null, get: function () { return Promise.resolve(undefined); }, reset: function () {} };
     var box = el('div', { class: 'captcha' });
-    var st = { id: null, token: null, wait: [] };
+    var st = { id: null, token: null, wait: [], failed: false };
     function done(t) { st.token = t; var w = st.wait; st.wait = []; w.forEach(function (f) { f(t); }); }
     loadTurnstile().then(function () {
       if (!box.isConnected) return;
@@ -1338,9 +1338,12 @@
         sitekey: key, language: 'ru', theme: 'dark',
         callback: done,
         'expired-callback': function () { st.token = null; },
-        'error-callback': function () { st.token = null; }
+        // Виджет не смог проверить (нет сети, адрес сайта не добавлен в Cloudflare): не держим кнопку —
+        // отправляем без токена; если Supabase требует капчу, он сам ответит понятной ошибкой.
+        'error-callback': function () { st.token = null; st.failed = true; done(undefined); return true; }
       });
     }).catch(function () {
+      st.failed = true; done(undefined);
       setText(box, 'Не загрузилась проверка «я не робот». Проверь интернет и обнови страницу.');
       box.classList.add('msg', 'err');
     });
@@ -1348,12 +1351,13 @@
       node: box,
       get: function () {
         if (st.token) return Promise.resolve(st.token);
+        if (st.failed) return Promise.resolve(undefined);
         return new Promise(function (ok, bad) {
           st.wait.push(ok);
           setTimeout(function () { bad(new Error('captcha_wait')); }, 20000);
         });
       },
-      reset: function () { st.token = null; if (st.id !== null && window.turnstile) { try { window.turnstile.reset(st.id); } catch (e) { /* ничего */ } } }
+      reset: function () { st.token = null; st.failed = false; if (st.id !== null && window.turnstile) { try { window.turnstile.reset(st.id); } catch (e) { /* ничего */ } } }
     };
   }
 
