@@ -230,6 +230,7 @@
     else if (m.indexOf('not_admin') >= 0) text = 'Проверять предложения может только админ.';
     else if (m.indexOf('invalid login credentials') >= 0) text = 'Почта или пароль не подошли.';
     else if (m.indexOf('already registered') >= 0) text = 'Эта почта уже зарегистрирована. Открой вкладку «Вход».';
+    else if (m.indexOf('should be different') >= 0 || m.indexOf('same_password') >= 0) text = 'Новый пароль должен отличаться от старого.';
     else if (m.indexOf('password should be') >= 0 || m.indexOf('weak') >= 0) text = 'Пароль слишком простой. Нужно хотя бы 8 символов.';
     else if (m.indexOf('valid email') >= 0 || m.indexOf('invalid email') >= 0) text = 'Проверь адрес почты.';
     else if (m.indexOf('email not confirmed') >= 0) text = 'Почта ещё не подтверждена. Открой ссылку из письма или отправь письмо ещё раз.';
@@ -237,7 +238,6 @@
     else if (m.indexOf('captcha_load') >= 0) text = 'Не загрузилась проверка «я не робот». Проверь интернет и обнови страницу.';
     else if (m.indexOf('captcha') >= 0) text = 'Проверка «я не робот» не прошла. Попробуй ещё раз.';
     else if (m.indexOf('only request this after') >= 0 || m.indexOf('for security purposes') >= 0) text = 'Слишком часто. Подожди минуту и попробуй ещё раз.';
-    else if (m.indexOf('should be different') >= 0 || m.indexOf('same_password') >= 0) text = 'Новый пароль должен отличаться от старого.';
     else if (m.indexOf('not authorized') >= 0 && m.indexOf('email') >= 0) text = 'На эту почту письмо сейчас не отправить. Напиши владельцу сайта.';
     else if (m.indexOf('error sending') >= 0) text = 'Не получилось отправить письмо. Попробуй чуть позже.';
     else if (m.indexOf('session missing') >= 0) text = 'Ссылка устарела. Запроси новую.';
