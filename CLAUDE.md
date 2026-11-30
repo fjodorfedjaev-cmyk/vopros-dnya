@@ -13,6 +13,7 @@
 
 **Стек:** чистый HTML/CSS/JS без сборки и без npm. База — Supabase (Postgres, RLS, функции, Realtime). Edge Functions: `push` (уведомления), `duel-submit` (проверка дуэлей). Расписания — pg_cron, ключи — Vault.
 **Хостинг:** GitHub Pages из ветки `main`, корень репозитория — https://fjodorfedjaev-cmyk.github.io/vopros-dnya/
+**Проект Supabase:** только «First prototype» (`zbjhayjnxlvmpzxpiktg`, тот же, что в `config.js`). В аккаунте есть и другой проект — «tg-kanal-bot», он к сайту **не относится**: SQL, миграции и функции туда не применять.
 
 ## Структура
 | Что | Где |
