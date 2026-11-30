@@ -2609,3 +2609,46 @@ body.pf-lock { overflow: hidden; }
 .del-acc { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .del-acc-open { align-self: flex-start; }
 .del-acc-title { font-weight: 600; color: var(--err); margin: 0; }
+
+/* ===== Модерация: меню «⋯» у ответа, жалоба, блокировки, предупреждение, страница модератора ===== */
+.ans-more { background: none; border: 0; padding: 4px 6px; margin: -4px -6px -4px 0; min-height: 32px; color: var(--muted); border-radius: 8px; }
+.ans-more svg { width: 20px; height: 20px; }
+.ans-more:hover { color: var(--ink); background: rgba(255, 255, 255, 0.05); }
+.hidden-note { margin: 4px 0 0; font-size: 13px; color: var(--err); }
+.restricted-note { border-color: var(--err); }
+.restricted-note b { color: var(--err); }
+.restricted-note p { margin: 6px 0 0; color: var(--muted); }
+.mod-link { width: 100%; }
+.pf-mod { display: flex; justify-content: center; gap: 18px; margin-top: 4px; }
+.pf-mod .link { min-height: 36px; padding: 4px 2px; font-size: 14px; }
+.md-sheet { max-width: 380px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.md-title { margin: 0; padding-right: 32px; font-size: 20px; }
+.md-reasons { display: flex; flex-direction: column; gap: 8px; }
+.md-reason input[type="radio"] { width: 20px; height: 20px; min-width: 20px; margin: 1px 0 0; accent-color: var(--accent); }
+.md-note, .md-warnbox textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 0; resize: none; }
+.md-warn-text { font-size: 17px; line-height: 1.5; margin: 0; }
+.md-sub { margin: 0; font-size: 16px; }
+.md-blocks { display: flex; flex-direction: column; gap: 8px; }
+.md-block-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.md-block-name { flex: 1 1 auto; min-width: 0; }
+.md-tabs { margin-bottom: 12px; }
+.md-tabs button { font-size: 13px; padding-left: 6px; padding-right: 6px; }
+.md-body { display: flex; flex-direction: column; gap: 12px; }
+.md-card { gap: 8px; }
+.md-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.md-kind { font-weight: 600; }
+.md-reason-tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: rgba(242, 120, 44, 0.15); color: var(--accent); }
+.md-when { margin-left: auto; font-size: 12px; }
+.md-who { margin: 0; font-size: 14px; }
+.md-flag { margin-left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--err); color: var(--err); }
+.md-flag-line { margin: 0; font-size: 13px; color: var(--err); }
+.md-text { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.md-text p { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; }
+.md-dnote { width: 100%; }
+.md-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.md-warnbox { display: flex; flex-direction: column; gap: 6px; }
+.md-warnbox[hidden] { display: none; }
+.md-decision { margin: 0; font-size: 14px; }
+.md-log-row { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.md-log-row > :last-child { grid-column: 1 / -1; }
+.menu-right .menu { left: auto; right: 0; }

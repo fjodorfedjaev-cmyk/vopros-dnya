@@ -45,7 +45,8 @@
       if (r.error) throw r.error;
       if (ov !== o) return;
       if (r.data) cache[uid] = r.data;
-      draw(sheet, uid, info, r.data, false);
+      else delete cache[uid];
+      draw(sheet, uid, info, r.data, false, false, !r.data);
     } catch (e) {
       if (ov !== o) return;
       draw(sheet, uid, info, cache[uid] || null, false, true);
@@ -53,7 +54,8 @@
   }
 
   // d — ответ базы (или null, пока грузится). Окно маленькое: аватарка, имя, знак, «сегодня», серия и витрина.
-  function draw(sheet, uid, info, d, loading, failed) {
+  // gone — база профиль не отдала (заблокирован или не участник).
+  function draw(sheet, uid, info, d, loading, failed, gone) {
     var me = uid === A.me();
     var name = (d && d.name) || info.name || 'Без имени';
     var color = (d && d.color) || info.color, emoji = (d && d.avatar) || info.avatar;
@@ -83,7 +85,9 @@
       ])
     ];
 
-    if (!d) {
+    if (!d && gone) {
+      kids.push(el('p', { class: 'muted pf-wait', text: 'Профиль недоступен.' }));
+    } else if (!d) {
       kids.push(el('p', { class: failed ? 'msg err' : 'muted pf-wait', text: failed ? 'Витрина не загрузилась. Проверь интернет.' : 'Загружаю витрину…' }));
     } else {
       var shelf = d.shelf || [];
@@ -99,6 +103,13 @@
         el('div', { class: 'shelves pf-shelves' }, slots)
       ]));
       if (failed) kids.push(el('p', { class: 'msg err', text: 'Не получилось обновить. Показано то, что было.' }));
+    }
+    // Чужой профиль: «Пожаловаться» и «Заблокировать» (на удалённого — нельзя: только на его ответы и комментарии)
+    if (!me && d && !d.deleted && window.Moderation) {
+      kids.push(el('div', { class: 'pf-mod' }, [
+        el('button', { type: 'button', class: 'link quiet', text: 'Пожаловаться', onclick: function () { close(); window.Moderation.report('profile', uid, name); } }),
+        el('button', { type: 'button', class: 'link quiet', text: 'Заблокировать', onclick: function () { close(); window.Moderation.block(uid, name); } })
+      ]));
     }
     if (me) {
       kids.push(el('div', { class: 'kc-actions' }, [el('button', { type: 'button', class: 'btn', text: 'Изменить профиль', onclick: function () {

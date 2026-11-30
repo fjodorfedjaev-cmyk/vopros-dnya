@@ -245,7 +245,22 @@
     else if (m.indexOf('admin_account') >= 0) text = 'Аккаунт админа так удалить нельзя.';
     else if (m.indexOf('rate limit') >= 0 || m.indexOf('too many') >= 0) text = 'Слишком много попыток. Подожди немного и повтори.';
     else if (m.indexOf('signups not allowed') >= 0) text = 'Регистрация выключена в настройках Supabase.';
-    else if (m.indexOf('row-level security') >= 0) text = 'Ответить можно только на вопрос за сегодня.';
+    else if (m.indexOf('row-level security') >= 0) text = S.mod && S.mod.restricted ? 'Аккаунт ограничен модератором: писать комментарии пока нельзя.' : 'Ответить можно только на вопрос за сегодня.';
+    else if (m.indexOf('report_limit') >= 0) text = 'Сегодня уже 10 жалоб — это максимум. Завтра можно снова.';
+    else if (m.indexOf('report_duplicate') >= 0) text = 'Ты уже жаловался на это. Мы посмотрим.';
+    else if (m.indexOf('report_self') >= 0) text = 'На себя пожаловаться нельзя.';
+    else if (m.indexOf('report_deleted') >= 0) text = 'Этот аккаунт удалён.';
+    else if (m.indexOf('report_not_found') >= 0) text = 'Этого уже нет или его не видно.';
+    else if (m.indexOf('report_note_long') >= 0) text = 'Пояснение — не длиннее 300 символов.';
+    else if (m.indexOf('block_self') >= 0) text = 'Себя заблокировать нельзя.';
+    else if (m.indexOf('block_unavailable') >= 0) text = 'Этого участника заблокировать нельзя.';
+    else if (m.indexOf('room_unavailable') >= 0) text = 'Эта комната недоступна.';
+    else if (m.indexOf('user_unavailable') >= 0) text = 'Этого человека позвать нельзя.';
+    else if (m === 'restricted' || m.indexOf('restricted') === 0) text = 'Аккаунт ограничен модератором: это пока недоступно.';
+    else if (m.indexOf('not_moderator') >= 0) text = 'Это только для модератора.';
+    else if (m.indexOf('mod_self') >= 0) text = 'Себя предупредить или ограничить нельзя.';
+    else if (m.indexOf('user_deleted') >= 0) text = 'Аккаунт удалён — это действие не нужно.';
+    else if (m.indexOf('not_restricted') >= 0) text = 'Ограничение уже снято.';
     else if (m.indexOf('failed to fetch') >= 0 || m.indexOf('networkerror') >= 0 || m.indexOf('load failed') >= 0) text = 'Нет связи с сервером. Проверь интернет.';
     else if (m.indexOf('schema cache') >= 0 || m.indexOf('could not find the') >= 0 || m.indexOf('does not exist') >= 0 || m.indexOf('permission denied') >= 0) text = 'База данных ещё не настроена. Запусти файл schema.sql в Supabase.';
     else text = 'Что-то пошло не так.';
@@ -799,6 +814,10 @@
       if (mine) {
         items.push(menuItem('trash', 'Удалить', function () { confirmFor = c.id; draw(); var f = wrap.querySelector('.menu button'); if (f) f.focus(); }, 'danger'));
       } else {
+        items.push(menuItem('flag', 'Пожаловаться', function () {
+          closePicker();
+          if (window.Moderation) window.Moderation.report('comment', c.id, m.name);
+        }));
         items.push(menuItem('reply', 'Ответить', function () {
           var tag = '@' + m.name + ' ';
           var cur = S.commentDrafts[answerId] || '';
@@ -1047,6 +1066,7 @@
       if (!p.data) { S.profile = null; S.stage = 'join'; render(); return; }
       S.profile = p.data;
       S.kind = 'question';
+      loadModeration();
       await loadToday();
       if (seq !== S.loadSeq) return;
       S.stage = 'app'; S.view = 'today'; S.kind = 'question'; render();
@@ -1059,6 +1079,17 @@
       if (seq !== S.loadSeq) return;
       S.stage = 'fatal'; S.fatal = e; render();
     }
+  }
+
+  // Модератор ли я, ограничен ли мой аккаунт; непрочитанные предупреждения модератора — окном при входе.
+  function loadModeration() {
+    S.mod = S.mod || {};
+    sb.rpc('my_moderation').then(function (r) {
+      if (r.error) return;
+      S.mod = r.data || {};
+      if (S.stage === 'app' && S.view === 'profile') render();
+    }).catch(function () { /* тихо */ });
+    if (window.Moderation) setTimeout(function () { window.Moderation.checkWarnings(); }, 600);
   }
 
   async function loadToday() {
@@ -1076,7 +1107,7 @@
     if (!G.today) return;
     var day = G.today.day;
     var res = await Promise.all([
-      sb.from('answers').select('id, user_id, body, created_at, updated_at, profiles!answers_user_id_fkey(display_name, color, avatar)').eq('day', day).eq('kind', k).order('created_at', { ascending: true }),
+      sb.from('answers').select('id, user_id, body, created_at, updated_at, hidden_at, profiles!answers_user_id_fkey(display_name, color, avatar)').eq('day', day).eq('kind', k).order('created_at', { ascending: true }),
       sb.rpc('who_answered', { p_day: day, p_kind: k }),
       sb.from('profiles').select('id, display_name, color, avatar, zodiac').order('created_at', { ascending: true }),
       sb.rpc('member_stats'),
@@ -1773,11 +1804,11 @@
 
   /* ----- основной экран ----- */
 
-  var TITLES = { today: 'Вопрос дня', fill: 'Слово дня', poll: 'Выбор дня', horo: 'Гороскоп дня', game: 'Сектор', casino: 'Казино', cards: 'Коллекция', archive: 'Архив', suggest: 'Свой вопрос', profile: 'Профиль' };
+  var TITLES = { mod: 'Модерация', today: 'Вопрос дня', fill: 'Слово дня', poll: 'Выбор дня', horo: 'Гороскоп дня', game: 'Сектор', casino: 'Казино', cards: 'Коллекция', archive: 'Архив', suggest: 'Свой вопрос', profile: 'Профиль' };
   // «Коллекция» — в центре: самое заметное место. Гороскоп живёт в переключателе вкладки «Вопрос».
   var TABS = [['today', 'Вопрос'], ['game', 'Игры'], ['cards', 'Коллекция'], ['casino', 'Казино'], ['profile', 'Профиль']];
   // «Вопрос», «Слово», «Выбор» и «Гороскоп» живут на одной вкладке: внутри переключатель.
-  function navKey(view) { return view === 'fill' || view === 'poll' || view === 'horo' ? 'today' : view; }
+  function navKey(view) { return view === 'fill' || view === 'poll' || view === 'horo' ? 'today' : view === 'mod' ? 'profile' : view; }
   function navTarget(key) { return key === 'today' ? (S.lastDay || 'today') : key; }
   function titleFor(view) {
     if (view === 'archive') return S.archiveKind === 'fill' ? 'Прошлые фразы' : 'Прошлые вопросы';
@@ -1901,6 +1932,7 @@
     else if (S.view === 'archive') body = viewArchive();
     else if (S.view === 'suggest') body = viewSuggest();
     else if (S.view === 'profile') body = viewProfile();
+    else if (S.view === 'mod') body = window.Moderation ? window.Moderation.view() : [el('p', { class: 'empty', text: 'Модерация не загрузилась. Обнови страницу.' })];
     else if (S.view === 'horo') body = [daySwitch()].concat(viewHoroscope());
     else if (!S.today) body = [el('p', { class: 'muted', text: 'Загружаю…' })];
     else body = viewToday();
@@ -2349,6 +2381,12 @@
     }, [el('span', { class: 'mi-ico', 'aria-hidden': 'true' }, [window.Icons ? Icons.el(icon) : '']), el('span', { text: text })]);
   }
 
+  // Свой ответ скрыт (модератором или потому что аккаунт ограничен) — видят только автор и модератор.
+  function hiddenNote(a) {
+    if (!a || !a.hidden_at) return null;
+    return el('p', { class: 'hidden-note', text: 'Скрыт: этот ответ видят только ты и модератор.' });
+  }
+
   function myAnswerCard(mine, sect) {
     var mode = null; // null — закрыто, 'menu' — действия, 'confirm' — подтверждение удаления
     var anchor = el('div', { class: 'menu-anchor' });
@@ -2434,6 +2472,7 @@
           body,
           authorLine('fill', S.today.id),
           el('p', { class: 'saved-line', text: '✓ Твой ответ сохранён' }),
+          hiddenNote(mine),
           anchor,
           actionsRow(receivedReactions(mine.id, S.reactions), mcb),
           mcb
@@ -2443,6 +2482,7 @@
           el('p', { class: 'qtext q-accent', text: S.today.text }),
           authorLine('question', S.today.id),
           body,
+          hiddenNote(mine),
           anchor,
           actionsRow(receivedReactions(mine.id, S.reactions), mcb),
           mcb
@@ -2466,18 +2506,49 @@
     return el('span', { class: 'chip' + (pending ? ' pending' : '') }, kids);
   }
 
+  // Меню «⋯» у чужого ответа: «Пожаловаться».
+  function otherAnswerMenu(a, p) {
+    var anchor = el('div', { class: 'menu-anchor menu-right' });
+    var open = false;
+    function draw() {
+      anchor.replaceChildren();
+      if (!open) return;
+      anchor.appendChild(el('div', { class: 'menu', role: 'menu', 'aria-label': 'Действия с ответом' }, [
+        menuItem('flag', 'Пожаловаться', function () {
+          closePicker();
+          if (window.Moderation) window.Moderation.report('answer', a.id, p.display_name);
+        })
+      ]));
+    }
+    var button = el('button', {
+      type: 'button', class: 'ans-more', 'aria-label': 'Ещё', 'aria-haspopup': 'menu',
+      onclick: function (ev) {
+        ev.stopPropagation();
+        if (open) { closePicker(); return; }
+        closePicker();
+        open = true;
+        openPicker = function () { open = false; draw(); flushStale(); };
+        draw();
+      }
+    }, [window.Icons ? Icons.el('more') : '⋯']);
+    return { button: button, anchor: anchor };
+  }
+
   function ansCard(a, isMine) {
     var p = profileOf(a);
     var bar = isMine ? receivedReactions(a.id, S.reactions) : reactionBar(a.id, S.reactions);
     var cb = commentBlock(a.id, S.comments, S.commentReactions, isMine);
+    var more = isMine ? null : otherAnswerMenu(a, p);
     var li = el('li', { class: 'card ans' + (isMine ? ' mine' : '') }, [
       el('div', { class: 'ans-head' }, [
         person(a.user_id, [
           avatar(p.display_name, p.color, false, p.avatar),
           el('span', { class: 'ans-name', text: isMine ? (p.display_name || 'Ты') + ' (ты)' : (p.display_name || 'Без имени') })
         ], { cls: 'ans-who', label: 'Профиль: ' + (p.display_name || 'без имени') }),
-        el('span', { class: 'ans-time', text: timeLabel(a.created_at) })
+        el('span', { class: 'ans-time', text: timeLabel(a.created_at) }),
+        more ? more.button : null
       ]),
+      more ? more.anchor : null,
       answerBody(a.body, S.kind, S.today && S.today.text),
       actionsRow(bar, cb),
       cb
@@ -3335,6 +3406,7 @@
         ev.preventDefault();
         var n = name.value.trim();
         if (!n) { showMsg(msg, 'err', 'Имя не может быть пустым.'); return; }
+        if (S.mod && S.mod.restricted) { showMsg(msg, 'err', 'Аккаунт ограничен модератором: менять имя и аватар пока нельзя.'); return; }
         btn.disabled = true;
         showMsg(msg, '', 'Сохраняю…');
         try {
@@ -3366,8 +3438,16 @@
     var shelf = stats.filter(function (n) { return n.classList && n.classList.contains('me-shelf'); });
     var rest = stats.slice(1).filter(function (n) { return shelf.indexOf(n) < 0; });
     // Порядок: серия и монеты → моя витрина → настройки профиля → уведомления → остальное
-    return [stats[0]].concat(shelf)
+    var mod = S.mod || {};
+    var modBits = [];
+    if (mod.restricted) modBits.push(el('div', { class: 'card restricted-note' }, [
+      el('b', { text: 'Аккаунт ограничен модератором' }),
+      el('p', { text: 'Пока можно смотреть и играть. Твои ответы видишь только ты и модератор; комментарии, «Свой вопрос», смена имени и создание комнат и дуэлей — недоступны.' })
+    ]));
+    if (mod.moderator) modBits.push(el('button', { type: 'button', class: 'btn mod-link', text: 'Модерация: жалобы и решения', onclick: function () { go('mod'); } }));
+    return [stats[0]].concat(modBits).concat(shelf)
       .concat([el('h2', { class: 'sect-title', text: 'Настройки профиля' }), form, pushCard()])
+      .concat(window.Moderation ? [window.Moderation.blocksCard()] : [])
       .concat(inst ? [inst] : [])
       .concat(rest)
       .concat([account]);
@@ -3419,7 +3499,7 @@
     stopGame(); S.board = { week: null, all: null };
     S.kd = { question: blankGame(), fill: blankGame(), poll: blankGame() }; S.pollX = null; S.kind = 'question'; S.archiveKind = 'question'; S.sug = blankSug();
     S.members = []; S.stats = []; S.group = null; S.coins = {};
-    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false;
+    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false; S.mod = {};
     render();
   }
 
@@ -3796,6 +3876,9 @@
       me: function () { return S.userId; }, members: function () { return S.members || []; },
       setGameState: function (st) { S.gameState = st; }, rerender: function () { render(); },
       dismissible: dismissible,  // временное окошко закрывается нажатием мимо (см. onOutsideClick)
+      // модерация (moderation.js)
+      showMsg: showMsg, showError: showError, mod: function () { return S.mod || {}; },
+      reloadDay: async function () { try { if (S.stage === 'app') await loadDay(); } catch (e) { /* тихо */ } render(); },
       // мини-профиль (people.js)
       person: person, memberInfo: memberInfo, go: go,
       zodiac: function (code) { var z = zodiacOf(code); return z ? { name: z[2], icon: constellation(z[0], 20) } : null; }

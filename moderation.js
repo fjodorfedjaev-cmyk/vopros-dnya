@@ -1,0 +1,305 @@
+/* Жалобы, блокировки, предупреждения и страница модератора.
+   Все правила проверяет база (supabase/moderation/01_moderation.sql): здесь только окна и кнопки.
+   Связь с сайтом — window.AppAPI (el, sb, toast, avatar, showMsg, showError, me, go, rerender, reloadDay, mod). */
+(function () {
+  'use strict';
+  var A = null;
+  var REASONS = [['spam', 'Спам'], ['abuse', 'Оскорбления или травля'], ['nsfw', 'Неприличное'], ['personal', 'Личные данные'], ['other', 'Другое']];
+  var REASON = {}; REASONS.forEach(function (r) { REASON[r[0]] = r[1]; });
+  var KIND = { answer: 'Ответ', comment: 'Комментарий', profile: 'Профиль' };
+  var ACTION = { dismiss: 'Отклонено', hide: 'Скрыто', unhide: 'Возвращено', warn: 'Предупреждение', restrict: 'Ограничен', unrestrict: 'Ограничение снято' };
+  var WARN_DEFAULT = 'Твой ответ или комментарий нарушает правила. Пожалуйста, будь аккуратнее.';
+  var fmtTime = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+  function api() { A = window.AppAPI; return A; }
+  function el() { return A.el.apply(null, arguments); }
+  function when(iso) { try { return fmtTime.format(new Date(iso)); } catch (e) { return ''; } }
+  async function rpc(name, args) {
+    var r = await A.sb().rpc(name, args || {});
+    if (r.error) throw r.error;
+    return r.data;
+  }
+
+  // Окно поверх страницы. canClose: false — закрыть можно только своей кнопкой (предупреждение).
+  function overlay(label, build, canClose) {
+    var ov = el('div', { class: 'kc-overlay pf-overlay md-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': label });
+    var sheet = el('div', { class: 'pf md-sheet' });
+    function onKey(ev) { if (ev.key === 'Escape' && canClose !== false) { ev.stopPropagation(); close(); } }
+    function close() {
+      document.removeEventListener('keydown', onKey, true);
+      ov.remove();
+      if (!document.querySelector('.kc-overlay')) document.body.classList.remove('pf-lock');
+    }
+    document.addEventListener('keydown', onKey, true);
+    if (canClose !== false) ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
+    ov.appendChild(sheet);
+    document.body.appendChild(ov);
+    document.body.classList.add('pf-lock');
+    build(sheet, close);
+    return close;
+  }
+  function xBtn(close) { return el('button', { type: 'button', class: 'pf-close kc-close', 'aria-label': 'Закрыть', text: '×', onclick: close }); }
+
+  /* ----- Жалоба ----- */
+  function report(kind, id, name) {
+    api();
+    overlay('Пожаловаться', function (sheet, close) {
+      var reason = null;
+      var msg = el('p', { class: 'msg', role: 'status' });
+      var note = el('textarea', { id: 'rep-note', class: 'md-note', maxlength: 300, rows: 3, placeholder: 'Пояснение — необязательно' });
+      var send = el('button', { type: 'button', class: 'btn primary', text: 'Отправить', disabled: true });
+      var opts = REASONS.map(function (r) {
+        var inp = el('input', { type: 'radio', name: 'rep-reason', value: r[0] });
+        inp.addEventListener('change', function () { reason = r[0]; send.disabled = false; });
+        return el('label', { class: 'check-row md-reason' }, [inp, el('span', { text: r[1] })]);
+      });
+      send.onclick = async function () {
+        if (!reason) return;
+        send.disabled = true;
+        A.showMsg(msg, '', 'Отправляю…');
+        try {
+          await rpc('report_content', { p_kind: kind, p_target: String(id), p_reason: reason, p_note: note.value.trim() || null });
+          sheet.replaceChildren(xBtn(close),
+            el('h2', { class: 'md-title', text: 'Спасибо, мы посмотрим' }),
+            el('p', { class: 'muted', text: 'Тот, на кого ты пожаловался, не узнает, что это ты.' }),
+            el('div', { class: 'kc-actions' }, [el('button', { type: 'button', class: 'btn primary', text: 'Закрыть', onclick: close })]));
+        } catch (e) {
+          A.showError(msg, e);
+          send.disabled = false;
+        }
+      };
+      sheet.replaceChildren(xBtn(close),
+        el('h2', { class: 'md-title', text: 'Пожаловаться' }),
+        el('p', { class: 'muted', text: (KIND[kind] || '') + (name ? ' · ' + name : '') }),
+        el('div', { class: 'md-reasons', role: 'radiogroup', 'aria-label': 'Причина' }, opts),
+        el('label', { class: 'lbl', for: 'rep-note', text: 'Пояснение (до 300 символов)' }), note,
+        el('div', { class: 'kc-actions' }, [send, el('button', { type: 'button', class: 'btn', text: 'Отмена', onclick: close })]),
+        msg);
+    });
+  }
+
+  /* ----- Блокировка ----- */
+  function block(uid, name, after) {
+    api();
+    overlay('Заблокировать', function (sheet, close) {
+      var msg = el('p', { class: 'msg', role: 'status' });
+      var go = el('button', { type: 'button', class: 'btn danger', text: 'Заблокировать' });
+      go.onclick = async function () {
+        go.disabled = true;
+        try {
+          await rpc('block_user', { p_user: uid });
+          close();
+          if (after) after();
+          A.toast('Заблокировано');
+          A.reloadDay();
+        } catch (e) { A.showError(msg, e); go.disabled = false; }
+      };
+      sheet.replaceChildren(xBtn(close),
+        el('h2', { class: 'md-title', text: 'Заблокировать ' + (name || 'участника') + '?' }),
+        el('p', { text: 'Вы перестанете видеть ответы, комментарии и реакции друг друга и не сможете звать друг друга в игры. Уведомления об этом не будет.' }),
+        el('p', { class: 'muted', text: 'Разблокировать можно в Профиле → «Блокировки».' }),
+        el('div', { class: 'kc-actions' }, [go, el('button', { type: 'button', class: 'btn', text: 'Отмена', onclick: close })]),
+        msg);
+    });
+  }
+
+  // Профиль → «Блокировки»
+  function blocksCard() {
+    api();
+    var list = el('div', { class: 'md-blocks' }, [el('p', { class: 'muted', text: 'Загружаю…' })]);
+    var card = el('div', { class: 'card stack md-blocks-card' }, [el('h3', { class: 'md-sub', text: 'Блокировки' }), list]);
+    (async function load() {
+      try {
+        var rows = (await rpc('my_blocks')) || [];
+        if (!rows.length) { list.replaceChildren(el('p', { class: 'muted', text: 'Ты никого не блокировал.' })); return; }
+        list.replaceChildren.apply(list, rows.map(function (b) {
+          var msg = el('span', { class: 'msg' });
+          var un = el('button', { type: 'button', class: 'btn', text: 'Разблокировать' });
+          un.onclick = async function () {
+            un.disabled = true;
+            try { await rpc('unblock_user', { p_user: b.user_id }); A.toast('Разблокировано'); A.reloadDay(); load(); }
+            catch (e) { A.showError(msg, e); un.disabled = false; }
+          };
+          return el('div', { class: 'md-block-row' }, [A.avatar(b.name, b.color, true, b.avatar), el('span', { class: 'md-block-name', text: b.name || 'Без имени' }), un, msg]);
+        }));
+      } catch (e) { list.replaceChildren(el('p', { class: 'msg err', text: 'Не загрузилось. Обнови страницу.' })); }
+    })();
+    return card;
+  }
+
+  /* ----- Предупреждения: при входе, по одному, кнопка «Понятно» ----- */
+  var warnBusy = false;
+  async function checkWarnings() {
+    api();
+    if (warnBusy) return;
+    warnBusy = true;
+    try {
+      var list = (await rpc('my_warnings')) || [];
+      for (var i = 0; i < list.length; i++) await showWarning(list[i]);
+    } catch (e) { /* тихо: покажем в следующий раз */ }
+    warnBusy = false;
+  }
+  function showWarning(w) {
+    return new Promise(function (done) {
+      overlay('Сообщение от модератора', function (sheet, close) {
+        var ok = el('button', { type: 'button', class: 'btn primary', text: 'Понятно' });
+        ok.onclick = async function () {
+          ok.disabled = true;
+          try { await rpc('warning_seen', { p_id: w.id }); } catch (e) { /* покажем ещё раз при следующем входе */ }
+          close(); done();
+        };
+        sheet.replaceChildren(
+          el('h2', { class: 'md-title', text: 'Сообщение от модератора' }),
+          el('p', { class: 'md-warn-text', text: w.message }),
+          el('p', { class: 'muted', text: when(w.created_at) }),
+          el('div', { class: 'kc-actions' }, [ok]));
+        setTimeout(function () { ok.focus(); }, 0);
+      }, false);
+    });
+  }
+
+  /* ----- Страница модератора ----- */
+  var M = { tab: 'open', data: null, err: null, seq: 0 };
+  var TABS = [['open', 'Жалобы'], ['closed', 'Решённые'], ['restricted', 'Ограничения'], ['log', 'Журнал']];
+
+  function view() {
+    api();
+    var box = el('section', { class: 'md-page' });
+    var me = A.mod();
+    if (!me.moderator) {
+      box.appendChild(el('p', { class: 'empty', text: 'Эта страница только для модератора.' }));
+      return [box];
+    }
+    var tabs = el('div', { class: 'segment md-tabs', role: 'group', 'aria-label': 'Разделы модерации' }, TABS.map(function (t) {
+      return el('button', { type: 'button', text: t[1], 'aria-pressed': String(M.tab === t[0]), onclick: function () { M.tab = t[0]; M.data = null; A.rerender(); } });
+    }));
+    var body = el('div', { class: 'md-body' });
+    box.append(el('h2', { class: 'sect-title', text: 'Модерация' }), tabs, body);
+    fill(body);
+    return [box];
+  }
+
+  async function fill(body) {
+    var seq = ++M.seq, tab = M.tab;
+    body.replaceChildren(el('p', { class: 'muted', text: 'Загружаю…' }));
+    try {
+      var data = tab === 'open' || tab === 'closed' ? await rpc('mod_reports', { p_status: tab })
+        : tab === 'restricted' ? await rpc('mod_restricted') : await rpc('mod_log', { p_limit: 200 });
+      if (seq !== M.seq) return;
+      data = data || [];
+      if (!data.length) {
+        body.replaceChildren(el('p', { class: 'empty', text: tab === 'open' ? 'Новых жалоб нет.' : tab === 'restricted' ? 'Ограниченных нет.' : 'Пока пусто.' }));
+        return;
+      }
+      var reload = function () { fill(body); };
+      body.replaceChildren.apply(body, data.map(function (x) {
+        return tab === 'restricted' ? restrictedRow(x, reload) : tab === 'log' ? logRow(x) : reportCard(x, tab, reload);
+      }));
+    } catch (e) {
+      if (seq !== M.seq) return;
+      var m = el('p', { class: 'msg' }); A.showError(m, e); body.replaceChildren(m);
+    }
+  }
+
+  function textBlock(label, txt, extra) {
+    return el('div', { class: 'md-text' + (extra ? ' ' + extra : '') }, [el('span', { class: 'lbl', text: label }), el('p', { text: txt })]);
+  }
+
+  function reportCard(r, tab, reload) {
+    var me = A.me();
+    var snap = r.snapshot || {}, cur = r.current || null;
+    var snapText = r.target_kind === 'profile' ? ((snap.avatar ? snap.avatar + ' ' : '') + (snap.name || '')) : (snap.body || '');
+    var curText = !cur ? null : r.target_kind === 'profile' ? ((cur.avatar ? cur.avatar + ' ' : '') + (cur.name || '')) : cur.body;
+    var kids = [
+      el('div', { class: 'md-head' }, [
+        el('span', { class: 'md-kind', text: KIND[r.target_kind] || r.target_kind }),
+        el('span', { class: 'md-reason-tag', text: REASON[r.reason] || r.reason }),
+        el('span', { class: 'muted md-when', text: when(r.created_at) })
+      ]),
+      el('p', { class: 'md-who' }, [
+        el('span', { class: 'muted', text: 'На кого: ' }), el('b', { text: r.target_name || 'нет' }),
+        r.target_deleted ? el('span', { class: 'md-flag', text: 'удалён' }) : null,
+        r.target_restricted ? el('span', { class: 'md-flag', text: 'ограничен' }) : null
+      ]),
+      el('p', { class: 'md-who' }, [el('span', { class: 'muted', text: 'Пожаловался: ' }), el('span', { text: r.reporter_name || '—' })]),
+      r.note ? textBlock('Пояснение', r.note) : null,
+      textBlock(r.target_kind === 'profile' ? 'Профиль на момент жалобы' : 'Текст на момент жалобы', snapText || '—'),
+      cur && curText !== snapText ? textBlock('Сейчас', curText || '—') : null,
+      !cur && r.target_kind !== 'profile' ? el('p', { class: 'muted', text: 'Сейчас: удалено автором.' }) : null,
+      cur && cur.hidden ? el('p', { class: 'md-flag-line', text: cur.hidden_reason === 'restricted' ? 'Скрыт: автор ограничен' : 'Скрыт модератором' }) : null,
+      r.reports_on_target > 1 ? el('p', { class: 'muted', text: 'Жалоб на это всего: ' + r.reports_on_target }) : null
+    ];
+    var msg = el('p', { class: 'msg', role: 'status' });
+    if (tab === 'open') {
+      var note = el('input', { type: 'text', class: 'md-dnote', maxlength: 500, placeholder: 'Примечание к решению (для журнала)' });
+      var warnBox = el('div', { class: 'md-warnbox', hidden: true });
+      var warnText = el('textarea', { rows: 3, maxlength: 500 });
+      warnText.value = WARN_DEFAULT;
+      async function decide(action, message) {
+        Array.prototype.forEach.call(card.querySelectorAll('button'), function (b) { b.disabled = true; });
+        try {
+          await rpc('mod_decide', { p_report: r.id, p_action: action, p_note: note.value.trim() || null, p_message: message || null });
+          A.toast(ACTION[action] || 'Готово');
+          reload();
+        } catch (e) {
+          A.showError(msg, e);
+          Array.prototype.forEach.call(card.querySelectorAll('button'), function (b) { b.disabled = false; });
+        }
+      }
+      warnBox.append(el('span', { class: 'lbl', text: 'Сообщение человеку (увидит при входе)' }), warnText,
+        el('div', { class: 'row' }, [el('button', { type: 'button', class: 'btn primary', text: 'Отправить предупреждение', onclick: function () { decide('warn', warnText.value.trim()); } })]));
+      var self = r.target_user && r.target_user === me;
+      var gone = r.target_deleted || !r.target_user;
+      kids.push(note, el('div', { class: 'md-actions' }, [
+        el('button', { type: 'button', class: 'btn', text: 'Отклонить', onclick: function () { decide('dismiss'); } }),
+        r.target_kind !== 'profile' && cur && !cur.hidden ? el('button', { type: 'button', class: 'btn', text: 'Скрыть', onclick: function () { decide('hide'); } }) : null,
+        self || gone ? null : el('button', { type: 'button', class: 'btn', text: 'Предупредить', onclick: function () { warnBox.hidden = !warnBox.hidden; } }),
+        self || gone || r.target_restricted ? null : el('button', { type: 'button', class: 'btn danger', text: 'Ограничить аккаунт', onclick: function () { decide('restrict'); } })
+      ]), warnBox);
+      if (self) kids.push(el('p', { class: 'muted', text: 'Это жалоба на тебя: предупредить и ограничить себя нельзя.' }));
+    } else {
+      var d = r.decision || {};
+      kids.push(el('p', { class: 'md-decision' }, [
+        el('b', { text: r.status === 'dismissed' ? 'Отклонено' : (ACTION[d.action] || 'Решено') }),
+        el('span', { class: 'muted', text: ' · ' + (r.resolved_by_name || '') + ' · ' + when(r.resolved_at) }),
+        d.note ? el('span', { text: ' · ' + d.note }) : null
+      ]));
+      if (cur && cur.hidden && r.target_kind !== 'profile') {
+        kids.push(el('div', { class: 'md-actions' }, [el('button', { type: 'button', class: 'btn', text: 'Вернуть (показать всем)', onclick: async function (ev) {
+          ev.currentTarget.disabled = true;
+          try { await rpc('mod_unhide', { p_kind: r.target_kind, p_id: r.target_id, p_note: null }); A.toast('Возвращено'); reload(); }
+          catch (e) { A.showError(msg, e); ev.currentTarget.disabled = false; }
+        } })]));
+      }
+    }
+    kids.push(msg);
+    var card = el('article', { class: 'card stack md-card' }, kids.filter(Boolean));
+    return card;
+  }
+
+  function restrictedRow(x, reload) {
+    var msg = el('span', { class: 'msg' });
+    var b = el('button', { type: 'button', class: 'btn', text: 'Снять ограничение' });
+    b.onclick = async function () {
+      b.disabled = true;
+      try { await rpc('mod_unrestrict', { p_user: x.user_id, p_note: null }); A.toast('Ограничение снято'); reload(); }
+      catch (e) { A.showError(msg, e); b.disabled = false; }
+    };
+    return el('div', { class: 'card md-block-row' }, [
+      A.avatar(x.name, x.color, true, x.avatar),
+      el('span', { class: 'md-block-name' }, [el('b', { text: x.name || 'Без имени' }), el('br'), el('span', { class: 'muted', text: 'с ' + when(x.since) + (x.note ? ' · ' + x.note : '') })]),
+      b, msg
+    ]);
+  }
+
+  function logRow(x) {
+    return el('div', { class: 'md-log-row' }, [
+      el('span', { class: 'muted', text: when(x.created_at) }),
+      el('b', { text: ACTION[x.action] || x.action }),
+      el('span', { text: (KIND[x.target_kind] || '') + (x.target_name ? ' · ' + x.target_name : '') }),
+      el('span', { class: 'muted', text: (x.moderator_name || '') + (x.note ? ' · ' + x.note : '') })
+    ]);
+  }
+
+  window.Moderation = { report: report, block: block, blocksCard: blocksCard, checkWarnings: checkWarnings, view: view };
+})();
