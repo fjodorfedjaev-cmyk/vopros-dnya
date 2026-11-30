@@ -12,7 +12,7 @@
 - Профиль, мини-профиль, push-уведомления, PWA (иконка «Солнце дня»).
 
 **Стек:** чистый HTML/CSS/JS без сборки и без npm. База — Supabase (Postgres, RLS, функции, Realtime). Edge Functions: `push` (уведомления), `duel-submit` (проверка дуэлей). Расписания — pg_cron, ключи — Vault.
-**Хостинг:** GitHub Pages из ветки `main`, корень репозитория — https://fjodorfedjaev-cmyk.github.io/vopros-dnya/
+**Хостинг:** GitHub Pages из ветки `main`, корень репозитория — **https://vopros-dnya.com/** (домен в Cloudflare, файл `CNAME`; старый адрес fjodorfedjaev-cmyk.github.io/vopros-dnya/ перекидывает сюда). Почта поддержки `support@vopros-dnya.com` — пересылка Cloudflare Email Routing.
 **Проект Supabase:** только «First prototype» (`zbjhayjnxlvmpzxpiktg`, тот же, что в `config.js`). В аккаунте есть и другой проект — «tg-kanal-bot», он к сайту **не относится**: SQL, миграции и функции туда не применять.
 **Тестовый проект Supabase:** «vopros-dnya-test» (`ksrewvctbxmyuppigmbx`) — копия устройства рабочей базы без данных друзей, только для проверок (в т.ч. входа с письмами: `tools/local-test/auth-flow.js`).
 
@@ -50,7 +50,7 @@
 
 ## Версии сайта
 - Формат `ГГГГММДДx`: дата выкладки + буква по порядку за день (`20261123a` … `20261123g`). Первая выкладка нового дня — снова `a`.
-- Версия хранится **только в `index.html`**: в `?v=…` у `style.css` и у каждого `<script>` (сейчас `20261130a`; у `rules.html` / `privacy.html` — свои `?v=` на `legal.*` и `config.js`). При выкладке менять **во всех местах сразу** (иначе телефоны возьмут старый файл из кэша). Новый JS-файл подключать там же с той же `?v=`.
+- Версия хранится **только в `index.html`**: в `?v=…` у `style.css` и у каждого `<script>` (сейчас `20261130b`; у `rules.html` / `privacy.html` — свои `?v=` на `legal.*` и `config.js`). При выкладке менять **во всех местах сразу** (иначе телефоны возьмут старый файл из кэша). Новый JS-файл подключать там же с той же `?v=`.
 - Иконки живут по своей отдельной метке `?v=4` (`index.html`, `manifest.webmanifest`, `sw.js`, `app.js`) — её трогать только при смене иконок.
 
 ## Важные правила
