@@ -8,6 +8,30 @@
   var APP = CFG.APP_NAME || 'Вопрос дня';
   var root = document.getElementById('app');
   var sb = null;
+  // Версия правил и политики: пишется в аккаунт при регистрации вместе с галочкой «16+».
+  var TERMS_VERSION = '2026-11-30';
+  // Адрес сайта для ссылок из писем — из config.js (SITE_URL). На другом адресе (локальная проверка) — текущая страница.
+  function siteUrl() {
+    var here = location.origin + location.pathname.replace(/[^\/]*$/, '');
+    var s = CFG.SITE_URL;
+    try { if (s && new URL(s).origin === location.origin) return s; } catch (e) { /* ничего */ }
+    return here;
+  }
+  function authLink(kind) { return siteUrl() + '?auth=' + kind; }
+  // Что пришло в адресе из письма (до того, как supabase-js его прочитает и очистит).
+  var AUTH_URL = (function () {
+    var q, h;
+    try { q = new URLSearchParams(location.search); h = new URLSearchParams(location.hash.replace(/^#/, '')); } catch (e) { return {}; }
+    return {
+      kind: q.get('auth'),
+      type: h.get('type') || q.get('type'),
+      error: h.get('error_code') || q.get('error_code') || h.get('error') || q.get('error')
+    };
+  })();
+  function cleanAuthUrl() {
+    if (!AUTH_URL.kind && !AUTH_URL.error && !AUTH_URL.type) return;
+    try { history.replaceState(null, '', location.pathname); } catch (e) { /* ничего */ }
+  }
 
   // Новые цвета — только в конец: по номеру сайт берёт серый (PALETTE[7]) для неизвестного участника.
   var PALETTE = ['#12806F', '#2F6FDE', '#8A4FD6', '#D6457A', '#D9622B', '#B8860B', '#3C8D2F', '#5B6770', '#C93535', '#1F9AC2', '#8A5A3B'];
@@ -40,7 +64,11 @@
     session: null,
     userId: null,
     email: '',
-    authMode: 'login',       // login | register
+    authMode: 'login',       // login | register | forgot | check (проверь почту) | link-error | newpass
+    check: null,             // { kind: signup | reset, email } — экран «Проверь почту»
+    linkKind: null,          // какая ссылка из письма устарела: signup | reset
+    recovery: false,         // пришли по ссылке «новый пароль»
+    authNotice: null,        // сообщение на экране входа (например, «Аккаунт удалён»)
     profile: null,
     view: 'today',           // today (вопрос) | fill (слово) | poll (выбор) | horo | archive | profile
     kind: 'question',        // какая игра сейчас на экране: question, fill или poll
@@ -204,7 +232,17 @@
     else if (m.indexOf('already registered') >= 0) text = 'Эта почта уже зарегистрирована. Открой вкладку «Вход».';
     else if (m.indexOf('password should be') >= 0 || m.indexOf('weak') >= 0) text = 'Пароль слишком простой. Нужно хотя бы 8 символов.';
     else if (m.indexOf('valid email') >= 0 || m.indexOf('invalid email') >= 0) text = 'Проверь адрес почты.';
-    else if (m.indexOf('email not confirmed') >= 0) text = 'Почта не подтверждена. Владельцу сайта нужно выключить подтверждение почты в Supabase.';
+    else if (m.indexOf('email not confirmed') >= 0) text = 'Почта ещё не подтверждена. Открой ссылку из письма или отправь письмо ещё раз.';
+    else if (m.indexOf('captcha_wait') >= 0) text = 'Дождись проверки «я не робот» над кнопкой и нажми ещё раз.';
+    else if (m.indexOf('captcha_load') >= 0) text = 'Не загрузилась проверка «я не робот». Проверь интернет и обнови страницу.';
+    else if (m.indexOf('captcha') >= 0) text = 'Проверка «я не робот» не прошла. Попробуй ещё раз.';
+    else if (m.indexOf('only request this after') >= 0 || m.indexOf('for security purposes') >= 0) text = 'Слишком часто. Подожди минуту и попробуй ещё раз.';
+    else if (m.indexOf('should be different') >= 0 || m.indexOf('same_password') >= 0) text = 'Новый пароль должен отличаться от старого.';
+    else if (m.indexOf('not authorized') >= 0 && m.indexOf('email') >= 0) text = 'На эту почту письмо сейчас не отправить. Напиши владельцу сайта.';
+    else if (m.indexOf('error sending') >= 0) text = 'Не получилось отправить письмо. Попробуй чуть позже.';
+    else if (m.indexOf('session missing') >= 0) text = 'Ссылка устарела. Запроси новую.';
+    else if (m.indexOf('busy_games') >= 0) text = 'Сначала выйди из игр: Дурак, Покер, «Верю — не верю» или дуэль.';
+    else if (m.indexOf('admin_account') >= 0) text = 'Аккаунт админа так удалить нельзя.';
     else if (m.indexOf('rate limit') >= 0 || m.indexOf('too many') >= 0) text = 'Слишком много попыток. Подожди немного и повтори.';
     else if (m.indexOf('signups not allowed') >= 0) text = 'Регистрация выключена в настройках Supabase.';
     else if (m.indexOf('row-level security') >= 0) text = 'Ответить можно только на вопрос за сегодня.';
@@ -1000,6 +1038,7 @@
   async function loadUserData() {
     var seq = ++S.loadSeq;
     if (!S.session) { S.stage = 'auth'; render(); return; }
+    if (S.recovery) { S.stage = 'auth'; S.authMode = 'newpass'; render(); return; }
     S.stage = 'loading'; render();
     try {
       var p = await sb.from('profiles').select('id, display_name, color, avatar, zodiac').eq('id', S.userId).maybeSingle();
@@ -1271,16 +1310,106 @@
     ])]);
   }
 
-  function screenAuth() {
-    var isReg = S.authMode === 'register';
+  /* ----- вход, регистрация, почта, новый пароль ----- */
+
+  // Капча Cloudflare Turnstile. Без TURNSTILE_SITE_KEY в config.js — капчи нет (box.node = null, токен пустой).
+  var tsLoading = null;
+  function loadTurnstile() {
+    if (window.turnstile) return Promise.resolve();
+    if (!tsLoading) tsLoading = new Promise(function (ok, bad) {
+      var s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true;
+      s.onload = function () { ok(); };
+      s.onerror = function () { tsLoading = null; bad(new Error('captcha_load')); };
+      document.head.appendChild(s);
+    });
+    return tsLoading;
+  }
+  function captchaBox() {
+    var key = CFG.TURNSTILE_SITE_KEY;
+    if (!key) return { node: null, get: function () { return Promise.resolve(undefined); }, reset: function () {} };
+    var box = el('div', { class: 'captcha' });
+    var st = { id: null, token: null, wait: [] };
+    function done(t) { st.token = t; var w = st.wait; st.wait = []; w.forEach(function (f) { f(t); }); }
+    loadTurnstile().then(function () {
+      if (!box.isConnected) return;
+      st.id = window.turnstile.render(box, {
+        sitekey: key, language: 'ru', theme: 'dark',
+        callback: done,
+        'expired-callback': function () { st.token = null; },
+        'error-callback': function () { st.token = null; }
+      });
+    }).catch(function () {
+      setText(box, 'Не загрузилась проверка «я не робот». Проверь интернет и обнови страницу.');
+      box.classList.add('msg', 'err');
+    });
+    return {
+      node: box,
+      get: function () {
+        if (st.token) return Promise.resolve(st.token);
+        return new Promise(function (ok, bad) {
+          st.wait.push(ok);
+          setTimeout(function () { bad(new Error('captcha_wait')); }, 20000);
+        });
+      },
+      reset: function () { st.token = null; if (st.id !== null && window.turnstile) { try { window.turnstile.reset(st.id); } catch (e) { /* ничего */ } } }
+    };
+  }
+
+  // «Отправить ещё раз» — не чаще раза в минуту (сервер тоже не даст чаще). Помним и после перезагрузки.
+  var RESEND_MS = 60000;
+  function resendLeft(email) {
+    try {
+      var v = JSON.parse(localStorage.getItem('resend-at') || 'null');
+      if (v && v.email === email) return Math.max(0, v.at + RESEND_MS - Date.now());
+    } catch (e) { /* ничего */ }
+    return 0;
+  }
+  function resendMark(email) { try { localStorage.setItem('resend-at', JSON.stringify({ email: email, at: Date.now() })); } catch (e) { /* ничего */ } }
+
+  async function sendAuthMail(kind, email, captchaToken) {
+    var r = kind === 'reset'
+      ? await sb.auth.resetPasswordForEmail(email, { redirectTo: authLink('reset'), captchaToken: captchaToken })
+      : await sb.auth.resend({ type: 'signup', email: email, options: { emailRedirectTo: authLink('signup'), captchaToken: captchaToken } });
+    if (r.error) throw r.error;
+    resendMark(email);
+  }
+
+  function legalLinks() {
+    return el('p', { class: 'legal-links muted' }, [
+      el('a', { href: 'rules.html', target: '_blank', rel: 'noopener', text: 'Правила' }),
+      document.createTextNode(' · '),
+      el('a', { href: 'privacy.html', target: '_blank', rel: 'noopener', text: 'Политика приватности' })
+    ]);
+  }
+
+  function emailField() {
     var email = el('input', { type: 'email', id: 'email', autocomplete: 'email', inputmode: 'email', autocapitalize: 'off', spellcheck: 'false', required: true });
     email.value = S.email;
     email.addEventListener('input', function () { S.email = email.value; });
+    return email;
+  }
+
+  function goCheck(kind, email) { S.check = { kind: kind, email: email }; S.authMode = 'check'; render(); }
+
+  function screenAuth() {
+    var m = S.authMode;
+    if (m === 'check') return screenCheckMail();
+    if (m === 'link-error') return screenLinkError();
+    if (m === 'newpass') return screenNewPassword();
+    if (m === 'forgot') return screenForgot();
+    var isReg = m === 'register';
+    var email = emailField();
     var pass = el('input', { type: 'password', id: 'password', autocomplete: isReg ? 'new-password' : 'current-password', required: true, minlength: isReg ? 8 : null });
+    var agree = isReg ? el('input', { type: 'checkbox', id: 'agree', required: true }) : null;
+    var cap = captchaBox();
     var msg = el('p', { class: 'msg', role: 'status' });
     var btn = el('button', { type: 'submit', class: 'btn primary', text: isReg ? 'Зарегистрироваться' : 'Войти' });
+    var extra = el('div');
+    if (S.authNotice) showMsg(msg, 'ok', S.authNotice);
 
-    function mode(m) { return function () { S.authMode = m; render(); }; }
+    function mode(mm) { return function () { S.authNotice = null; S.authMode = mm; render(); }; }
 
     var form = el('form', {
       class: 'card narrow',
@@ -1288,16 +1417,23 @@
         ev.preventDefault();
         var em = email.value.trim();
         S.email = em;
+        S.authNotice = null;
+        extra.replaceChildren();
+        if (isReg && !agree.checked) { showMsg(msg, 'err', 'Отметь галочку: тебе 16+ и ты принимаешь правила.'); return; }
         btn.disabled = true;
         showMsg(msg, '', isReg ? 'Создаю аккаунт…' : 'Вхожу…');
         try {
+          var token = await cap.get();
           var r = isReg
-            ? await sb.auth.signUp({ email: em, password: pass.value })
-            : await sb.auth.signInWithPassword({ email: em, password: pass.value });
+            ? await sb.auth.signUp({ email: em, password: pass.value, options: {
+                emailRedirectTo: authLink('signup'), captchaToken: token,
+                data: { age_16: true, terms_version: TERMS_VERSION, terms_at: new Date().toISOString() } } })
+            : await sb.auth.signInWithPassword({ email: em, password: pass.value, options: { captchaToken: token } });
           if (r.error) throw r.error;
           if (!r.data.session) {
-            showMsg(msg, 'ok', 'Аккаунт создан, но вход не открылся: в Supabase включено подтверждение почты. Выключи его в настройках (Authentication) и войди снова.');
-            btn.disabled = false;
+            // Подтверждение почты включено: письмо ушло, ждём, пока человек откроет ссылку.
+            resendMark(em);
+            goCheck('signup', em);
             return;
           }
           if (S.userId !== r.data.session.user.id) {
@@ -1305,8 +1441,13 @@
             await loadUserData();
           }
         } catch (e) {
+          cap.reset();
           showError(msg, e);
           btn.disabled = false;
+          var raw = String((e && e.message) || '').toLowerCase();
+          if (raw.indexOf('email not confirmed') >= 0) {
+            extra.appendChild(el('button', { type: 'button', class: 'btn', text: 'Отправить письмо ещё раз', onclick: function () { goCheck('signup', em); } }));
+          }
         }
       }
     }, [
@@ -1321,9 +1462,195 @@
         el('label', { for: 'password', text: isReg ? 'Пароль (от 8 символов)' : 'Пароль' }),
         pass
       ]),
-      el('div', { class: 'row' }, [btn]),
+      isReg ? el('label', { class: 'check-row', for: 'agree' }, [
+        agree,
+        el('span', {}, [
+          document.createTextNode('Мне 16+ и я принимаю '),
+          el('a', { href: 'rules.html', target: '_blank', rel: 'noopener', text: 'правила' }),
+          document.createTextNode(' и '),
+          el('a', { href: 'privacy.html', target: '_blank', rel: 'noopener', text: 'политику приватности' })
+        ])
+      ]) : null,
+      cap.node,
+      el('div', { class: 'row' }, [
+        btn,
+        isReg ? null : el('button', { type: 'button', class: 'link quiet', text: 'Забыли пароль?', onclick: mode('forgot') })
+      ]),
       msg,
-      isReg ? el('p', { class: 'muted', text: 'После регистрации понадобится код приглашения от друга.' }) : null
+      extra,
+      isReg ? el('p', { class: 'muted', text: 'После регистрации придёт письмо для подтверждения почты, потом понадобится код приглашения от друга.' }) : null,
+      legalLinks()
+    ]);
+    return shell([form]);
+  }
+
+  function screenForgot() {
+    var email = emailField();
+    var cap = captchaBox();
+    var msg = el('p', { class: 'msg', role: 'status' });
+    var btn = el('button', { type: 'submit', class: 'btn primary', text: 'Прислать ссылку' });
+    var form = el('form', {
+      class: 'card narrow',
+      onsubmit: async function (ev) {
+        ev.preventDefault();
+        var em = email.value.trim();
+        S.email = em;
+        var left = resendLeft(em);
+        if (left) { showMsg(msg, 'err', 'Письмо уже ушло. Новое можно через ' + Math.ceil(left / 1000) + ' с.'); return; }
+        btn.disabled = true;
+        showMsg(msg, '', 'Отправляю…');
+        try {
+          await sendAuthMail('reset', em, await cap.get());
+          goCheck('reset', em);
+        } catch (e) {
+          cap.reset();
+          showError(msg, e);
+          btn.disabled = false;
+        }
+      }
+    }, [
+      el('h1', { text: 'Новый пароль' }),
+      el('p', { class: 'lead', text: 'Напиши почту, с которой регистрировался. Пришлём ссылку — по ней придумаешь новый пароль.' }),
+      el('div', { class: 'field' }, [el('label', { for: 'email', text: 'Почта' }), email]),
+      cap.node,
+      el('div', { class: 'row' }, [
+        btn,
+        el('button', { type: 'button', class: 'link quiet', text: 'Ко входу', onclick: function () { S.authMode = 'login'; render(); } })
+      ]),
+      msg,
+      legalLinks()
+    ]);
+    return shell([form]);
+  }
+
+  function screenCheckMail() {
+    var c = S.check || { kind: 'signup', email: S.email };
+    var cap = captchaBox();
+    var msg = el('p', { class: 'msg', role: 'status' });
+    var btn = el('button', { type: 'button', class: 'btn' });
+    var timer = null;
+    function tick() {
+      if (!btn.isConnected && timer) { clearInterval(timer); timer = null; return; }
+      var left = resendLeft(c.email);
+      if (left > 0) {
+        var s = Math.ceil(left / 1000);
+        btn.disabled = true;
+        setText(btn, 'Отправить ещё раз · ' + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2));
+      } else {
+        btn.disabled = false;
+        setText(btn, 'Отправить ещё раз');
+        if (timer) { clearInterval(timer); timer = null; }
+      }
+    }
+    function startTimer() { tick(); if (!timer) timer = setInterval(tick, 500); }
+    btn.onclick = async function () {
+      if (resendLeft(c.email)) return;
+      btn.disabled = true;
+      showMsg(msg, '', 'Отправляю…');
+      try {
+        await sendAuthMail(c.kind, c.email, await cap.get());
+        cap.reset();
+        showMsg(msg, 'ok', 'Отправили ещё раз. Проверь почту и папку «Спам».');
+      } catch (e) {
+        cap.reset();
+        showError(msg, e);
+      }
+      startTimer();
+    };
+    setTimeout(startTimer, 0);
+    var isReset = c.kind === 'reset';
+    return shell([el('div', { class: 'card narrow' }, [
+      el('h1', { text: 'Проверь почту' }),
+      el('p', { class: 'lead' }, [
+        document.createTextNode(isReset ? 'Если такой аккаунт есть, мы отправили ссылку на ' : 'Мы отправили письмо на '),
+        el('b', { text: c.email }),
+        document.createTextNode(isReset ? '. Открой её и придумай новый пароль.' : '. Открой ссылку из письма — и сразу попадёшь в игру.')
+      ]),
+      el('p', { class: 'muted', text: 'Письма нет? Подожди минуту и загляни в папку «Спам» или «Промоакции».' }),
+      cap.node,
+      el('div', { class: 'row' }, [
+        btn,
+        el('button', { type: 'button', class: 'link quiet', text: isReset ? 'Ко входу' : 'Изменить почту', onclick: function () { S.authMode = isReset ? 'login' : 'register'; render(); } })
+      ]),
+      msg
+    ])]);
+  }
+
+  function screenLinkError() {
+    var kind = S.linkKind === 'reset' ? 'reset' : 'signup';
+    var email = emailField();
+    var cap = captchaBox();
+    var msg = el('p', { class: 'msg', role: 'status' });
+    var btn = el('button', { type: 'submit', class: 'btn primary', text: 'Выслать новую ссылку' });
+    var form = el('form', {
+      class: 'card narrow',
+      onsubmit: async function (ev) {
+        ev.preventDefault();
+        var em = email.value.trim();
+        S.email = em;
+        var left = resendLeft(em);
+        if (left) { showMsg(msg, 'err', 'Письмо уже ушло. Новое можно через ' + Math.ceil(left / 1000) + ' с.'); return; }
+        btn.disabled = true;
+        showMsg(msg, '', 'Отправляю…');
+        try {
+          await sendAuthMail(kind, em, await cap.get());
+          goCheck(kind, em);
+        } catch (e) {
+          cap.reset();
+          showError(msg, e);
+          btn.disabled = false;
+        }
+      }
+    }, [
+      el('h1', { text: 'Ссылка устарела' }),
+      el('p', { class: 'lead', text: 'Эта ссылка уже использована или прошло слишком много времени. Напиши почту — пришлём новую.' }),
+      kind === 'signup' ? el('p', { class: 'muted', text: 'Если почта уже подтверждена, просто войди.' }) : null,
+      el('div', { class: 'field' }, [el('label', { for: 'email', text: 'Почта' }), email]),
+      cap.node,
+      el('div', { class: 'row' }, [
+        btn,
+        el('button', { type: 'button', class: 'link quiet', text: 'Ко входу', onclick: function () { S.authMode = 'login'; render(); } })
+      ]),
+      msg
+    ]);
+    return shell([form]);
+  }
+
+  function screenNewPassword() {
+    var p1 = el('input', { type: 'password', id: 'np1', autocomplete: 'new-password', required: true, minlength: 8 });
+    var p2 = el('input', { type: 'password', id: 'np2', autocomplete: 'new-password', required: true, minlength: 8 });
+    var msg = el('p', { class: 'msg', role: 'status' });
+    var btn = el('button', { type: 'submit', class: 'btn primary', text: 'Сохранить пароль' });
+    var form = el('form', {
+      class: 'card narrow',
+      onsubmit: async function (ev) {
+        ev.preventDefault();
+        if (p1.value.length < 8) { showMsg(msg, 'err', 'Нужно хотя бы 8 символов.'); return; }
+        if (p1.value !== p2.value) { showMsg(msg, 'err', 'Пароли не совпадают.'); return; }
+        btn.disabled = true;
+        showMsg(msg, '', 'Сохраняю…');
+        try {
+          var r = await sb.auth.updateUser({ password: p1.value });
+          if (r.error) throw r.error;
+          S.recovery = false;
+          S.authMode = 'login';
+          await loadUserData();
+          toast('Пароль изменён');
+        } catch (e) {
+          showError(msg, e);
+          btn.disabled = false;
+        }
+      }
+    }, [
+      el('h1', { text: 'Придумай новый пароль' }),
+      el('p', { class: 'lead', text: 'Дальше входи с этим паролем.' }),
+      el('div', { class: 'field' }, [el('label', { for: 'np1', text: 'Новый пароль (от 8 символов)' }), p1]),
+      el('div', { class: 'field' }, [el('label', { for: 'np2', text: 'Ещё раз' }), p2]),
+      el('div', { class: 'row' }, [
+        btn,
+        el('button', { type: 'button', class: 'link quiet', text: 'Выйти', onclick: function () { S.recovery = false; signOut(); } })
+      ]),
+      msg
     ]);
     return shell([form]);
   }
@@ -3022,11 +3349,13 @@
       el('div', { class: 'row actions' }, [btn]),
       msg
     ]);
-    var account = el('div', { class: 'card' }, [
+    var account = el('div', { class: 'card stack' }, [
       el('div', { class: 'row between' }, [
         el('span', { class: 'muted', text: (S.session && S.session.user && S.session.user.email) || '' }),
         el('button', { type: 'button', class: 'btn', text: 'Выйти', onclick: signOut })
-      ])
+      ]),
+      deleteAccountBox(),
+      legalLinks()
     ]);
     var inst = installCard();
     var stats = viewStats(); // [серия и монеты, моя витрина, участники]
@@ -3040,6 +3369,43 @@
       .concat([account]);
   }
 
+  // «Удалить аккаунт»: личное стирается, игровое остаётся у «Удалённого участника» (supabase/security/02_delete_account.sql).
+  function deleteAccountBox() {
+    var box = el('div', { class: 'del-acc' });
+    function closed() {
+      box.replaceChildren(el('button', { type: 'button', class: 'link quiet del-acc-open', text: 'Удалить аккаунт', onclick: opened }));
+    }
+    function opened() {
+      var word = el('input', { type: 'text', id: 'del-word', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'УДАЛИТЬ' });
+      var msg = el('p', { class: 'msg', role: 'status' });
+      var go = el('button', { type: 'button', class: 'btn danger', text: 'Удалить навсегда', disabled: true });
+      word.addEventListener('input', function () { go.disabled = word.value.trim().toLowerCase() !== 'удалить'; });
+      go.onclick = async function () {
+        go.disabled = true;
+        showMsg(msg, '', 'Удаляю…');
+        try {
+          var r = await sb.rpc('delete_my_account');
+          if (r.error) throw r.error;
+          S.authNotice = 'Аккаунт удалён. Спасибо, что играл с нами.';
+          await signOut();
+        } catch (e) {
+          showError(msg, e);
+          go.disabled = false;
+        }
+      };
+      box.replaceChildren(
+        el('p', { class: 'del-acc-title', text: 'Удалить аккаунт навсегда?' }),
+        el('p', { class: 'muted', text: 'Сотрём почту, пароль, имя и аватар — войти больше будет нельзя. Ответы, монеты, карточки, лоты и сделки останутся у «Удалённого участника», у других ничего не сломается. Отменить нельзя.' }),
+        el('div', { class: 'field' }, [el('label', { for: 'del-word', text: 'Чтобы подтвердить, напиши УДАЛИТЬ' }), word]),
+        el('div', { class: 'row' }, [go, el('button', { type: 'button', class: 'link quiet', text: 'Отмена', onclick: closed })]),
+        msg
+      );
+      word.focus();
+    }
+    closed();
+    return box;
+  }
+
   /* ---------- выход и запуск ---------- */
 
   function resetToAuth() {
@@ -3049,7 +3415,7 @@
     stopGame(); S.board = { week: null, all: null };
     S.kd = { question: blankGame(), fill: blankGame(), poll: blankGame() }; S.pollX = null; S.kind = 'question'; S.archiveKind = 'question'; S.sug = blankSug();
     S.members = []; S.stats = []; S.group = null; S.coins = {};
-    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login';
+    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false;
     render();
   }
 
@@ -3075,8 +3441,18 @@
       if (r.error) throw r.error;
       S.session = r.data.session;
       S.userId = S.session ? S.session.user.id : null;
+      // Ссылка из письма устарела или уже использована.
+      if (AUTH_URL.error) {
+        var kind = AUTH_URL.kind;
+        cleanAuthUrl(); AUTH_URL = {};
+        if (!S.session) { S.linkKind = kind; S.stage = 'auth'; S.authMode = 'link-error'; render(); return; }
+      }
+      // Ссылка «новый пароль»: сначала придумать пароль, потом в игру.
+      if (S.session && (AUTH_URL.type === 'recovery' || AUTH_URL.kind === 'reset')) S.recovery = true;
+      cleanAuthUrl(); AUTH_URL = {};
       await loadUserData();
     } catch (e) {
+      if (AUTH_URL.error) { S.linkKind = AUTH_URL.kind; cleanAuthUrl(); AUTH_URL = {}; S.stage = 'auth'; S.authMode = 'link-error'; render(); return; }
       S.stage = 'fatal'; S.fatal = e; render();
     }
   }
@@ -3429,6 +3805,9 @@
     sb.auth.onAuthStateChange(function (event, session) {
       if (event === 'SIGNED_OUT') {
         setTimeout(resetToAuth, 0);
+      } else if (event === 'PASSWORD_RECOVERY' && session) {
+        S.recovery = true; S.session = session; S.userId = session.user.id;
+        setTimeout(function () { S.stage = 'auth'; S.authMode = 'newpass'; render(); }, 0);
       } else if (event === 'SIGNED_IN' && session && session.user.id !== S.userId) {
         S.session = session; S.userId = session.user.id;
         setTimeout(loadUserData, 0);

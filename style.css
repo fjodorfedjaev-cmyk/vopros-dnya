@@ -2598,3 +2598,14 @@ body.pf-lock { overflow: hidden; }
 .duel-row.two .duel-acts { grid-column: 1 / -1; flex-wrap: nowrap; }
 .duel-row.two .duel-acts .btn { flex: 1 1 0; }
 .dk-quit { white-space: nowrap; }
+
+/* ===== Вход и регистрация: галочка «16+», капча, ссылки на правила; удаление аккаунта ===== */
+.check-row { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; cursor: pointer; }
+.check-row input[type="checkbox"] { width: 20px; height: 20px; min-width: 20px; margin: 1px 0 0; padding: 0; accent-color: var(--accent); }
+.check-row a, .legal-links a { color: var(--accent); text-underline-offset: 3px; }
+.captcha { min-height: 65px; }
+.captcha.msg { min-height: 0; }
+.legal-links { font-size: 13px; margin: 0; }
+.del-acc { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.del-acc-open { align-self: flex-start; }
+.del-acc-title { font-weight: 600; color: var(--err); margin: 0; }
