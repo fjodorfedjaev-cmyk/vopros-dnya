@@ -13,6 +13,8 @@
   (Authentication → Attack Protection). Капча стоит на входе, регистрации, «Забыли пароль?» и повторной отправке письма.
   **Порядок:** сначала выложить сайт с ключом, потом включать капчу в Supabase — иначе не войти.
 - Тексты ошибок входа — `describeError` в `app.js`.
+- **Состояние на 30.11.2026 (рабочий проект):** Confirm email — включён; письма — Resend (`noreply@vopros-dnya.com`, «Вопрос дня»), шаблоны и темы на русском (из `supabase/email-templates/`), лимит писем 30/час, минимальный пароль 8, капча Turnstile — включена, Site URL `https://vopros-dnya.com`, Redirect URLs `https://vopros-dnya.com/**`.
+- Настройки входа можно менять и через Management API (`PATCH /v1/projects/<ref>/config/auth`), если владелец дал ключ доступа (`api.supabase.com`, ключ подставляет прокси).
 - Письма на русском — `supabase/email-templates/` (вставляются в Supabase → Authentication → Emails → Templates).
 
 ## Права в базе (аудит 30.11.2026, миграция `security_01_grants`)
