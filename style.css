@@ -910,7 +910,7 @@ html.sector-on .game-switch { pointer-events: none; opacity: 0.35; }
 @media (prefers-reduced-motion: reduce) { .farm-plot.is-ready .farm-art, .farm-float, .farm-back, .farm-sheet { animation: none !important; } .farm-plot:active { transform: none; } }
 
 /* ===== игра «Зигзаг» ===== */
-.game-switch { grid-template-columns: repeat(4, 1fr); }
+.game-switch { grid-template-columns: repeat(5, 1fr); }
 .game-switch button { padding: 0 4px; font-size: 14px; }
 .game-switch .seg-badge { margin-left: 3px; padding: 1px 3px; font-size: 9px; }
 .zz-field {
@@ -2652,3 +2652,40 @@ body.pf-lock { overflow: hidden; }
 .md-log-row { display: grid; grid-template-columns: auto auto 1fr; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .md-log-row > :last-child { grid-column: 1 / -1; }
 .menu-right .menu { left: auto; right: 0; }
+
+/* ===== Друзья, видимость ответов, лента «Другие ответы» ===== */
+.fr-page { display: flex; flex-direction: column; gap: 12px; }
+.fr-me { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fr-me-l { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fr-tag { font: 600 17px var(--font-mono); overflow-wrap: anywhere; }
+.fr-tag-n { white-space: nowrap; }
+.fr-invite { width: 100%; }
+.fr-search-row { flex-wrap: nowrap; }
+.fr-search-row input { flex: 1 1 auto; min-width: 0; }
+.fr-list, .fr-lists { display: flex; flex-direction: column; gap: 10px; }
+.fr-sect { gap: 10px; }
+.fr-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fr-who { display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; background: none; border: 0; padding: 0; color: inherit; text-align: left; }
+.fr-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fr-acts .btn { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+.fr-state { font-size: 13px; }
+.quiet-btn { color: var(--muted); }
+.fr-pbtn { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 4px; }
+.fr-badge { font-size: 14px; color: var(--accent); }
+.fr-visline { position: relative; }
+.fr-vis-btn { min-height: 32px; padding: 2px 0; font-size: 13px; text-decoration: none; }
+.fr-vis-menu { position: absolute; z-index: 30; left: 0; top: 100%; min-width: 240px; display: flex; flex-direction: column; padding: 6px;
+  background: #262422; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); }
+.fr-vis-item, .fr-vis-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 0; border-radius: 10px;
+  padding: 10px 12px; background: transparent; color: var(--ink); }
+.fr-vis-item:hover, .fr-vis-item.on { background: rgba(255, 255, 255, 0.07); }
+.fr-vis-item span, .fr-vis-opt span { font-size: 13px; }
+.fr-vis-opts { display: flex; flex-direction: column; gap: 8px; }
+.fr-vis-opt { border: 1px solid var(--line); min-height: 56px; }
+.fr-vis-opt.on { border-color: var(--accent); }
+.feed-sep { list-style: none; font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); padding: 6px 2px 0; }
+.feed-more { width: 100%; margin-top: 10px; }
+.vis-card { gap: 6px; }
+.vis-card p { margin: 0; }
+.game-switch button { padding-left: 2px; padding-right: 2px; font-size: 13px; min-width: 0; flex-direction: column; line-height: 1.1; }

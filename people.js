@@ -105,6 +105,8 @@
       if (failed) kids.push(el('p', { class: 'msg err', text: 'Не получилось обновить. Показано то, что было.' }));
     }
     // Чужой профиль: «Пожаловаться» и «Заблокировать» (на удалённого — нельзя: только на его ответы и комментарии)
+    // Дружба: «Добавить в друзья» / «Заявка отправлена» / «Принять заявку» / «Вы друзья»
+    if (!me && d && !d.deleted && window.Friends) kids.push(window.Friends.profileButton(uid, name));
     if (!me && d && !d.deleted && window.Moderation) {
       kids.push(el('div', { class: 'pf-mod' }, [
         el('button', { type: 'button', class: 'link quiet', text: 'Пожаловаться', onclick: function () { close(); window.Moderation.report('profile', uid, name); } }),

@@ -64,8 +64,9 @@ async function tap(p, name, exact = true) {
   await B.openPoker(p); await check('Покер: список');
   await go('Коллекция'); await check('Коллекция');
   if (await tap(p, 'Лавка')) await check('Коллекция → Лавка');
-  await go('Казино'); await check('Казино → Дабл');
+  await go('Игры'); if (await tap(p, 'Казино')) await check('Игры → Казино → Дабл');
   for (const t of ['Сапёр', 'Краш']) { if (await tap(p, t)) await check('Казино → ' + t); }
+  await go('Друзья'); await check('Друзья');
   await go('Профиль'); await check('Профиль');
   const person = p.locator('.members .person, .sect .person').first();
   if (await person.count()) { await person.click(); await B.sleep(1500); await check('Мини-профиль'); await shot(p, 'audit_people'); }

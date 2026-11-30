@@ -77,7 +77,7 @@
     points: null,            // мои баллы: { balance, today, game_today }
     boardPeriod: 'week',
     gameState: null,         // start | play | over, пока открыта вкладка «Игра»
-    gameMode: (function () { try { var m = localStorage.getItem('game-mode'); return m === 'farm' || m === 'zigzag' || m === 'durak' || m === 'poker' || m === 'bluff' ? m : 'sector'; } catch (e) { return 'sector'; } })(), // sector | zigzag | durak | poker | bluff | farm — что открыто во вкладке «Игра»
+    gameMode: (function () { try { var m = localStorage.getItem('game-mode'); return m === 'farm' || m === 'zigzag' || m === 'durak' || m === 'poker' || m === 'bluff' || m === 'casino' ? m : 'sector'; } catch (e) { return 'sector'; } })(), // sector | zigzag | durak | poker | bluff | farm — что открыто во вкладке «Игра»
     zz: null, zzBox: null,   // игра «Зигзаг», пока она на экране
     zzBoard: { week: null, all: null }, // рейтинг «Зигзага»
     zzBoardPeriod: 'week',
@@ -194,7 +194,7 @@
   }
   // Что уже есть на телефоне про участника — мини-профиль показывает это сразу, остальное догружает
   function memberInfo(uid) {
-    var m = (S.members || []).filter(function (x) { return x.id === uid; })[0] || {};
+    var m = (S.members || []).filter(function (x) { return x.id === uid; })[0] || (S.people && S.people[uid]) || {};
     var st = (S.stats || []).filter(function (x) { return x.user_id === uid; })[0] || {};
     if (uid === S.userId && S.profile) m = S.profile;
     return {
@@ -246,6 +246,15 @@
     else if (m.indexOf('rate limit') >= 0 || m.indexOf('too many') >= 0) text = 'Слишком много попыток. Подожди немного и повтори.';
     else if (m.indexOf('signups not allowed') >= 0) text = 'Регистрация выключена в настройках Supabase.';
     else if (m.indexOf('row-level security') >= 0) text = S.mod && S.mod.restricted ? 'Аккаунт ограничен модератором: писать комментарии пока нельзя.' : 'Ответить можно только на вопрос за сегодня.';
+    else if (m.indexOf('friend_request_limit') >= 0) text = 'Сегодня уже 20 заявок — это максимум. Завтра можно снова.';
+    else if (m.indexOf('friends_limit_other') >= 0) text = 'У этого человека уже 200 друзей — больше нельзя.';
+    else if (m.indexOf('friends_limit') >= 0) text = 'У тебя уже 200 друзей — это максимум.';
+    else if (m.indexOf('friend_self') >= 0) text = 'Себя добавить нельзя.';
+    else if (m.indexOf('friend_unavailable') >= 0) text = 'Этого человека добавить нельзя.';
+    else if (m.indexOf('request_gone') >= 0) text = 'Заявки уже нет.';
+    else if (m.indexOf('search_limit') >= 0) text = 'Слишком много поисков. Попробуй через час.';
+    else if (m.indexOf('search_format') >= 0) text = 'Нужен номер: «Имя#123456» или «#123456».';
+    else if (m.indexOf('bad_visibility') >= 0) text = 'Такую видимость выбрать нельзя.';
     else if (m.indexOf('report_limit') >= 0) text = 'Сегодня уже 10 жалоб — это максимум. Завтра можно снова.';
     else if (m.indexOf('report_duplicate') >= 0) text = 'Ты уже жаловался на это. Мы посмотрим.';
     else if (m.indexOf('report_self') >= 0) text = 'На себя пожаловаться нельзя.';
@@ -367,6 +376,8 @@
     game: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.6 2.1L15.6 15H8.4l-1.6 2.3a2.6 2.6 0 0 1-4.6-2.1l.9-4.6A4.5 4.5 0 0 1 7.5 7z"/><path d="M8 9.6v3.2M6.4 11.2h3.2"/><path d="M15.6 10.4h.01M17.6 12.2h.01"/></svg>',
     casino: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9L18 18M6 18l2.1-2.1M15.9 8.1L18 6"/></svg>',
     stats: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V5M19 20v-5"/></svg>',
+    // друзья: двое
+    friends: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M2.8 20c1.1-3.4 3.4-5.2 6.2-5.2s5.1 1.8 6.2 5.2"/><circle cx="17" cy="9.5" r="2.8"/><path d="M16 14.6c2.7 0 4.5 1.6 5.3 4.4"/></svg>',
     profile: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.6-4 4.6-6 8-6s6.4 2 8 6"/></svg>',
     // серый контурный смайлик с плюсом — кнопка «поставить реакцию»
     react: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="13" r="7"/><path d="M7.3 14.6c.7.9 1.6 1.4 2.7 1.4s2-.5 2.7-1.4"/><path d="M7.8 11h.01M12.2 11h.01"/><path d="M20 3v5M17.5 5.5h5"/></svg>'
@@ -474,6 +485,7 @@
   function memberName(id) {
     if (id === S.userId) return 'ты';
     for (var i = 0; i < S.members.length; i++) if (S.members[i].id === id) return S.members[i].display_name;
+    if (S.people && S.people[id]) return S.people[id].display_name;
     return 'кто-то';
   }
 
@@ -670,7 +682,27 @@
 
   function memberOf(id) {
     for (var i = 0; i < S.members.length; i++) if (S.members[i].id === id) return { name: S.members[i].display_name, color: S.members[i].color, avatar: S.members[i].avatar };
+    var p = S.people && S.people[id];
+    if (p) return { name: p.display_name, color: p.color, avatar: p.avatar };
     return { name: 'Кто-то', color: PALETTE[7] };
+  }
+  // Люди не из моего списка (автор ответа в ленте, комментария, реакции): имя, цвет, аватар.
+  function rememberPerson(a) {
+    if (!a || !a.user_id || !a.profiles) return;
+    S.people = S.people || {};
+    S.people[a.user_id] = { display_name: a.profiles.display_name, color: a.profiles.color, avatar: a.profiles.avatar };
+  }
+  async function loadPeople(lists) {
+    S.people = S.people || {};
+    var known = {}; (S.members || []).forEach(function (m) { known[m.id] = 1; });
+    var ids = [];
+    lists.forEach(function (l) { (l || []).forEach(function (x) { var u = x.user_id; if (u && u !== S.userId && !known[u] && !S.people[u] && ids.indexOf(u) < 0) ids.push(u); }); });
+    if (!ids.length) return;
+    try {
+      var r = await sb.rpc('people_brief', { p_ids: ids });
+      if (r.error) return;
+      (r.data || []).forEach(function (x) { S.people[x.user_id] = { display_name: x.display_name, color: x.color, avatar: x.avatar }; });
+    } catch (e) { /* без имени — «Кто-то» */ }
   }
 
   var CMT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 1 3.4 6.3L4 19.5l1.2-3.6A7.4 7.4 0 0 1 4.5 12z"/></svg>';
@@ -1067,6 +1099,7 @@
       S.profile = p.data;
       S.kind = 'question';
       loadModeration();
+      await loadExtra();
       await loadToday();
       if (seq !== S.loadSeq) return;
       S.stage = 'app'; S.view = 'today'; S.kind = 'question'; render();
@@ -1079,6 +1112,14 @@
       if (seq !== S.loadSeq) return;
       S.stage = 'fatal'; S.fatal = e; render();
     }
+  }
+
+  // Мой номер #, видимость ответов по умолчанию, выбирал ли уже (экран первого выбора).
+  async function loadExtra() {
+    try {
+      var r = await sb.rpc('my_profile_extra');
+      S.extra = (!r.error && r.data) ? Object.assign({ loaded: true }, r.data) : { loaded: false };
+    } catch (e) { S.extra = { loaded: false }; }
   }
 
   // Модератор ли я, ограничен ли мой аккаунт; непрочитанные предупреждения модератора — окном при входе.
@@ -1106,28 +1147,59 @@
     var k = kind || S.kind, G = S.kd[k];
     if (!G.today) return;
     var day = G.today.day;
+    // Чужие ответы — лентой из базы (сначала друзья, свежие сверху, по 20), свой — отдельно.
+    var want = Math.min(50, Math.max(20, G.feedCount || 0));
     var res = await Promise.all([
-      sb.from('answers').select('id, user_id, body, created_at, updated_at, hidden_at, profiles!answers_user_id_fkey(display_name, color, avatar)').eq('day', day).eq('kind', k).order('created_at', { ascending: true }),
+      sb.from('answers').select('id, user_id, body, created_at, updated_at, hidden_at, visibility, profiles!answers_user_id_fkey(display_name, color, avatar)').eq('day', day).eq('kind', k).eq('user_id', S.userId),
       sb.rpc('who_answered', { p_day: day, p_kind: k }),
       sb.from('profiles').select('id, display_name, color, avatar, zodiac').order('created_at', { ascending: true }),
       sb.rpc('member_stats'),
-      sb.rpc('my_points')
+      sb.rpc('my_points'),
+      sb.rpc('feed_answers', { p_day: day, p_kind: k, p_limit: want, p_cursor: null }),
+      k === 'poll' ? sb.rpc('poll_counts', { p_day: day }) : Promise.resolve({ data: null })
     ]);
     for (var i = 0; i < 3; i++) if (res[i].error) throw res[i].error;
+    if (res[5].error) throw res[5].error;
     applyPoints(res[4]);
     if (k === 'poll') await loadPollExtras();
     await loadAuthors(k);
-    var answers = res[0].data || [];
+    var feed = res[5].data || {};
+    var others = feed.items || [];
+    others.forEach(rememberPerson);
+    var answers = (res[0].data || []).concat(others);
+    G.feedNext = feed.next || null;
+    G.feedCount = others.length;
+    G.pollCounts = res[6] && !res[6].error ? res[6].data : null;
     var extra = await Promise.all([loadReactions(answers), loadComments(answers)]);
     G.answers = answers;
     G.who = res[1].data || [];
     S.members = res[2].data || [];
     var creacts = await loadCommentReactions(extra[1]);
+    await loadPeople([extra[0], extra[1], creacts]);
     G.reactions = extra[0];
     G.comments = extra[1];
     G.commentReactions = creacts;
     // Статистика не должна ломать главный экран: если не загрузилась, просто не показываем серию.
     S.stats = res[3].error ? [] : (res[3].data || []);
+  }
+
+  // «Показать ещё» в ленте: следующая страница по курсору.
+  async function loadMoreFeed() {
+    var k = S.kind, G = S.kd[k];
+    if (!G.feedNext || !G.today) return;
+    var r = await sb.rpc('feed_answers', { p_day: G.today.day, p_kind: k, p_limit: 20, p_cursor: G.feedNext });
+    if (r.error) throw r.error;
+    var items = (r.data && r.data.items) || [];
+    items.forEach(rememberPerson);
+    var extra = await Promise.all([loadReactions(items), loadComments(items)]);
+    var creacts = await loadCommentReactions(extra[1]);
+    await loadPeople([extra[0], extra[1], creacts]);
+    G.answers = G.answers.concat(items);
+    G.reactions = (G.reactions || []).concat(extra[0]);
+    G.comments = (G.comments || []).concat(extra[1]);
+    G.commentReactions = (G.commentReactions || []).concat(creacts);
+    G.feedNext = (r.data && r.data.next) || null;
+    G.feedCount = (G.feedCount || 0) + items.length;
   }
 
   // Авторы вышедших «Своих вопросов»: база отдаёт только тех, кто при отправке включил «Показывать автора».
@@ -1804,15 +1876,17 @@
 
   /* ----- основной экран ----- */
 
-  var TITLES = { mod: 'Модерация', today: 'Вопрос дня', fill: 'Слово дня', poll: 'Выбор дня', horo: 'Гороскоп дня', game: 'Сектор', casino: 'Казино', cards: 'Коллекция', archive: 'Архив', suggest: 'Свой вопрос', profile: 'Профиль' };
+  var TITLES = { friends: 'Друзья', mod: 'Модерация', today: 'Вопрос дня', fill: 'Слово дня', poll: 'Выбор дня', horo: 'Гороскоп дня', game: 'Сектор', casino: 'Казино', cards: 'Коллекция', archive: 'Архив', suggest: 'Свой вопрос', profile: 'Профиль' };
   // «Коллекция» — в центре: самое заметное место. Гороскоп живёт в переключателе вкладки «Вопрос».
-  var TABS = [['today', 'Вопрос'], ['game', 'Игры'], ['cards', 'Коллекция'], ['casino', 'Казино'], ['profile', 'Профиль']];
+  // Казино живёт внутри «Игр» (режим игры), на его месте — «Друзья».
+  var TABS = [['today', 'Вопрос'], ['game', 'Игры'], ['cards', 'Коллекция'], ['friends', 'Друзья'], ['profile', 'Профиль']];
   // «Вопрос», «Слово», «Выбор» и «Гороскоп» живут на одной вкладке: внутри переключатель.
   function navKey(view) { return view === 'fill' || view === 'poll' || view === 'horo' ? 'today' : view === 'mod' ? 'profile' : view; }
   function navTarget(key) { return key === 'today' ? (S.lastDay || 'today') : key; }
   function titleFor(view) {
     if (view === 'archive') return S.archiveKind === 'fill' ? 'Прошлые фразы' : 'Прошлые вопросы';
     if (view === 'game' && S.gameMode === 'farm') return 'Ферма';
+    if (view === 'game' && S.gameMode === 'casino') return 'Казино';
     if (view === 'game' && S.gameMode === 'zigzag') return 'Зигзаг';
     if (view === 'game' && S.gameMode === 'durak') return 'Дурак';
     if (view === 'game' && S.gameMode === 'poker') return 'Покер';
@@ -1856,6 +1930,8 @@
 
   async function go(view) {
     closePicker();
+    // старые ссылки на «Казино» — теперь это режим во вкладке «Игры»
+    if (view === 'casino') { S.gameMode = 'casino'; try { localStorage.setItem('game-mode', 'casino'); } catch (e) { /* ничего */ } view = 'game'; }
     if (view !== 'profile' && S.profileOpen) closeSetPop(); // ушёл из профиля — окошко выбора закрывается
     S.view = view;
     if (isDayView(view)) {
@@ -1900,14 +1976,11 @@
       else if (S.gameMode === 'durak') { if (window.Durak) window.Durak.enter(); }
       else if (S.gameMode === 'poker') { if (window.Poker) window.Poker.enter(); }
       else if (S.gameMode === 'bluff') { if (window.Bluff) window.Bluff.enter(); }
+      else if (S.gameMode === 'casino') { if (window.Casino) window.Casino.enter(); }
       else loadZzBoard().then(zzBoardLoaded);
       return;
     }
-    if (view === 'casino') {
-      render();
-      if (window.Casino) window.Casino.enter();
-      return;
-    }
+    if (view === 'friends') { render(); return; }
     if (view === 'cards') {
       render();
       if (window.Collection) window.Collection.enter();
@@ -1924,14 +1997,14 @@
     if ((S.view !== 'game' || S.gameMode !== 'durak') && window.Durak) window.Durak.leave();
     if ((S.view !== 'game' || S.gameMode !== 'poker') && window.Poker) window.Poker.leave();
     if ((S.view !== 'game' || S.gameMode !== 'bluff') && window.Bluff) window.Bluff.leave();
-    if (S.view !== 'casino' && window.Casino) window.Casino.leave();
+    if (!(S.view === 'game' && S.gameMode === 'casino') && window.Casino) window.Casino.leave();
     if (S.view !== 'cards' && window.Collection) window.Collection.leave();
     if (S.view === 'game') body = viewGame();
-    else if (S.view === 'casino') body = window.Casino ? window.Casino.view() : [el('p', { class: 'empty', text: 'Казино не загрузилось. Обнови страницу.' })];
     else if (S.view === 'cards') body = window.Collection ? [window.Collection.view()] : [el('p', { class: 'empty', text: 'Коллекция не загрузилась. Обнови страницу.' })];
     else if (S.view === 'archive') body = viewArchive();
     else if (S.view === 'suggest') body = viewSuggest();
     else if (S.view === 'profile') body = viewProfile();
+    else if (S.view === 'friends') body = window.Friends ? window.Friends.view() : [el('p', { class: 'empty', text: 'Друзья не загрузились. Обнови страницу.' })];
     else if (S.view === 'mod') body = window.Moderation ? window.Moderation.view() : [el('p', { class: 'empty', text: 'Модерация не загрузилась. Обнови страницу.' })];
     else if (S.view === 'horo') body = [daySwitch()].concat(viewHoroscope());
     else if (!S.today) body = [el('p', { class: 'muted', text: 'Загружаю…' })];
@@ -2072,6 +2145,7 @@
       slot: 1, head: qhead(q && q.day, 'poll'), text: q ? q.text : '', author: q ? authorLine('poll', q.id) : null,
       options: q && q.options, chosen: mine ? Number(mine.body) : -1,
       votes: mine ? answers.map(function (a) { return { user_id: a.user_id, choice: Number(a.body) }; }) : null,
+      counts: S.kd.poll.pollCounts || null,
       pick: function (i) { votePoll(sect, i); }
     })];
     // дополнительные — только если они на тот же день, что и обычный
@@ -2091,9 +2165,11 @@
     var chosen = o.chosen, mine = chosen >= 0;
     var votes = opts.map(function () { return []; });
     if (mine && o.votes) o.votes.forEach(function (v) { if (votes[v.choice]) votes[v.choice].push(v.user_id); });
-    var total = votes.reduce(function (n, v) { return n + v.length; }, 0);
+    // проценты — по всем голосам (просто числа из базы), аватарки — только тех, кого тебе видно
+    var cnt = o.counts ? opts.map(function (_, i) { return +(o.counts[String(i)] || 0); }) : null;
+    var total = cnt ? cnt.reduce(function (n, v) { return n + v; }, 0) : votes.reduce(function (n, v) { return n + v.length; }, 0);
     var list = el('div', { class: 'poll-opts' + (mine ? ' done' : ''), role: 'group', 'aria-label': 'Варианты ответа' }, opts.map(function (text, i) {
-      var n = votes[i].length, pct = total ? Math.round(n * 100 / total) : 0;
+      var n = cnt ? cnt[i] : votes[i].length, pct = total ? Math.round(n * 100 / total) : 0;
       var kids = [el('span', { class: 'po-text', text: String(text) })];
       if (mine) {
         var bar = el('span', { class: 'po-bar', 'aria-hidden': 'true' });
@@ -2216,11 +2292,19 @@
         ev.preventDefault();
         var text = ta.value.trim();
         if (!text) { showMsg(msg, 'err', isFill ? 'Впиши хотя бы одно слово.' : 'Напиши хотя бы пару слов.'); return; }
+        // Самый первый ответ: сначала «Кто увидит твой ответ» (один раз; потом — строка «Видят: … ▾»)
+        if (!mine && S.extra && S.extra.loaded && !S.extra.visibility_chosen && window.Friends) {
+          var chosen = await window.Friends.chooseFirst();
+          if (!chosen) return;
+          S.ansVis = chosen;
+        }
         btn.disabled = true;
         showMsg(msg, '', 'Сохраняю…');
         try {
+          var row = { user_id: S.userId, day: S.today.day, kind: S.kind, body: text, updated_at: new Date().toISOString() };
+          if (!mine) row.visibility = S.ansVis || (S.extra && S.extra.answer_visibility) || 'all';
           var r = await sb.from('answers').upsert(
-            { user_id: S.userId, day: S.today.day, kind: S.kind, body: text, updated_at: new Date().toISOString() },
+            row,
             { onConflict: 'user_id,day,kind' }
           );
           if (r.error) throw r.error;
@@ -2252,6 +2336,10 @@
       }
     }, [
       el('div', { class: 'field' }, [ta]),
+      // «Видят: Все ▾» — для нового ответа; у сохранённого — на его карточке
+      !mine && window.Friends && S.extra && S.extra.loaded && S.extra.visibility_chosen
+        ? window.Friends.visLine(S.ansVis || S.extra.answer_visibility || 'all', function (v) { S.ansVis = v; return Promise.resolve(); })
+        : null,
       el('div', { class: 'row between' }, [
         el('div', { class: 'row' }, [
           btn,
@@ -2383,8 +2471,14 @@
 
   // Свой ответ скрыт (модератором или потому что аккаунт ограничен) — видят только автор и модератор.
   function hiddenNote(a) {
-    if (!a || !a.hidden_at) return null;
-    return el('p', { class: 'hidden-note', text: 'Скрыт: этот ответ видят только ты и модератор.' });
+    var vis = a && window.Friends && a.visibility ? window.Friends.visLine(a.visibility, async function (v) {
+      var r = await sb.rpc('set_answer_visibility', { p_answer: a.id, p_visibility: v });
+      if (r.error) throw r.error;
+      a.visibility = v;
+      toast('Видят: ' + window.Friends.VIS_NAME[v]);
+    }) : null;
+    if (!a || !a.hidden_at) return vis;
+    return el('div', {}, [el('p', { class: 'hidden-note', text: 'Скрыт: этот ответ видят только ты и модератор.' }), vis]);
   }
 
   function myAnswerCard(mine, sect) {
@@ -2561,25 +2655,40 @@
     var mine = myAnswer();
     sect.replaceChildren();
     if (!mine) {
-      sect.appendChild(el('h2', { text: S.kind === 'fill' ? 'Варианты друзей' : 'Ответы друзей' }));
-      var total = S.members.length;
-      var kids = [el('p', { text: S.kind === 'fill' ? 'Варианты друзей откроются, когда впишешь свой.' : 'Ответы друзей откроются, когда ответишь сам.' })];
+      sect.appendChild(el('h2', { text: S.kind === 'fill' ? 'Другие варианты' : 'Другие ответы' }));
+      var kids = [el('p', { text: S.kind === 'fill' ? 'Другие варианты откроются, когда впишешь свой.' : 'Другие ответы откроются, когда ответишь сам.' })];
       if (S.who.length) {
-        kids.push(el('p', { class: 'lbl', text: 'Уже ответили · ' + S.who.length + ' из ' + total }));
+        // только те, чей ответ тебе будет виден; «Только я» сюда не попадает
+        kids.push(el('p', { class: 'lbl', text: 'Уже ответили · ' + S.who.length }));
         kids.push(el('div', { class: 'chips' }, S.who.map(function (w) { return chip(w.display_name, w.color, false, w.avatar, w.user_id); })));
       }
       sect.appendChild(el('div', { class: 'locked' }, kids));
       return;
     }
     var others = S.answers.filter(function (a) { return a.user_id !== S.userId; });
-    sect.appendChild(el('h2', { text: (S.kind === 'fill' ? 'Варианты друзей' : 'Ответы друзей') + (others.length ? ' · ' + others.length : '') }));
+    var G = S.kd[S.kind];
+    sect.appendChild(el('h2', { text: (S.kind === 'fill' ? 'Другие варианты' : 'Другие ответы') + (others.length ? ' · ' + others.length + (G.feedNext ? '+' : '') : '') }));
     if (others.length) {
+      // лента уже в нужном порядке: сначала друзья, потом остальные, свежие сверху
       var reveal = S.revealNext && !reduceMotion;
-      sect.appendChild(el('ul', { class: 'list' }, others.map(function (a, i) {
+      var hasF = others.some(function (a) { return a.is_friend; }), hasO = others.some(function (a) { return !a.is_friend; });
+      var list = el('ul', { class: 'list' });
+      var lastF = null;
+      others.forEach(function (a, i) {
+        if (hasF && hasO && lastF !== !!a.is_friend) { list.appendChild(el('li', { class: 'feed-sep', text: a.is_friend ? 'Друзья' : 'Остальные' })); lastF = !!a.is_friend; }
         var li = ansCard(a, false);
         if (reveal) { li.classList.add('rise'); li.style.setProperty('--i', i); }
-        return li;
-      })));
+        list.appendChild(li);
+      });
+      sect.appendChild(list);
+      if (G.feedNext) {
+        var more = el('button', { type: 'button', class: 'btn feed-more', text: 'Показать ещё' });
+        more.onclick = async function () {
+          more.disabled = true; more.textContent = 'Загружаю…';
+          try { await loadMoreFeed(); fillFriends(sect); } catch (e) { more.disabled = false; more.textContent = 'Показать ещё'; toast('Не загрузилось'); }
+        };
+        sect.appendChild(more);
+      }
     } else {
       sect.appendChild(el('p', { class: 'empty', text: 'Пока ответил только ты. Позови друзей' }));
     }
@@ -2648,7 +2757,7 @@
   var CARD_GAMES = [['durak', 'Китайский дурак', '♣︎'], ['poker', 'Покер', '♠︎'], ['bluff', 'Верю — не верю', '♥︎']];
   function isCardGame(m) { return m === 'durak' || m === 'poker' || m === 'bluff'; }
   function gameSwitch() {
-    var seg = el('div', { class: 'segment day-switch game-switch', role: 'group', 'aria-label': 'Какая игра' }, [['sector', 'Сектор'], ['zigzag', 'Зигзаг'], ['cards', 'Карты'], ['farm', 'Ферма', 'демо']].map(function (x) {
+    var seg = el('div', { class: 'segment day-switch game-switch', role: 'group', 'aria-label': 'Какая игра' }, [['sector', 'Сектор'], ['zigzag', 'Зигзаг'], ['cards', 'Карты'], ['casino', 'Казино'], ['farm', 'Ферма', 'демо']].map(function (x) {
       var cards = x[0] === 'cards';
       return el('button', {
         type: 'button', 'aria-pressed': String(cards ? isCardGame(S.gameMode) : S.gameMode === x[0]),
@@ -2687,6 +2796,8 @@
     else if (mode === 'durak') { if (window.Durak) window.Durak.enter(); }
     else if (mode === 'poker') { if (window.Poker) window.Poker.enter(); }
     else if (mode === 'bluff') { if (window.Bluff) window.Bluff.enter(); }
+    else if (mode === 'casino') { if (window.Casino) window.Casino.enter(); }
+    if (mode !== 'casino' && window.Casino) window.Casino.leave();
     if (mode !== 'sector' && window.Duels) window.Duels.leave();
     if (mode !== 'durak' && window.Durak) window.Durak.leave();
     if (mode !== 'poker' && window.Poker) window.Poker.leave();
@@ -2763,6 +2874,11 @@
   }
 
   function viewGame() {
+    if (S.gameMode === 'casino') {
+      if (S.game) stopGame();
+      stopZigzag();
+      return [gameSwitch()].concat(window.Casino ? window.Casino.view() : [el('p', { class: 'empty', text: 'Казино не загрузилось. Обнови страницу.' })]);
+    }
     if (S.gameMode === 'farm') {
       if (S.game) stopGame();
       stopZigzag();
@@ -2911,6 +3027,9 @@
         var more = await Promise.all([loadReactions(r.data), loadComments(r.data)]);
         var dayReactions = more[0], dayComments = more[1];
         var dayCR = await loadCommentReactions(dayComments);
+        // имена людей не из моего списка — из базы (только тех, чей текст мне виден)
+        await loadPeople([r.data, dayComments, dayReactions, dayCR]);
+        r.data.forEach(function (a) { if ((!a.profiles || !a.profiles.display_name) && S.people && S.people[a.user_id]) a.profiles = S.people[a.user_id]; });
         body.replaceChildren();
         if (!r.data.length) body.appendChild(el('p', { class: 'muted', text: 'В этот день никто не ответил.' }));
         r.data.forEach(function (a) {
@@ -3445,8 +3564,20 @@
       el('p', { text: 'Пока можно смотреть и играть. Твои ответы видишь только ты и модератор; комментарии, «Свой вопрос», смена имени и создание комнат и дуэлей — недоступны.' })
     ]));
     if (mod.moderator) modBits.push(el('button', { type: 'button', class: 'btn mod-link', text: 'Модерация: жалобы и решения', onclick: function () { go('mod'); } }));
+    var ex = S.extra || {};
+    var visCard = ex.loaded && window.Friends ? el('div', { class: 'card stack vis-card' }, [
+      el('h3', { class: 'md-sub', text: 'Мои ответы' }),
+      el('p', { class: 'muted', text: 'Кто видит мои новые ответы по умолчанию. У каждого ответа можно поменять отдельно.' }),
+      window.Friends.visLine(ex.answer_visibility || 'all', async function (v) {
+        var r = await sb.rpc('set_default_visibility', { p_visibility: v });
+        if (r.error) throw r.error;
+        S.extra.answer_visibility = v; S.extra.visibility_chosen = true; S.ansVis = null;
+        toast('По умолчанию видят: ' + window.Friends.VIS_NAME[v]);
+      }, 'По умолчанию видят'),
+      ex.tag ? el('p', { class: 'muted', text: 'Мой номер: ' + (S.profile.display_name || '') + '#' + ex.tag }) : null
+    ]) : null;
     return [stats[0]].concat(modBits).concat(shelf)
-      .concat([el('h2', { class: 'sect-title', text: 'Настройки профиля' }), form, pushCard()])
+      .concat([el('h2', { class: 'sect-title', text: 'Настройки профиля' }), form, visCard, pushCard()].filter(Boolean))
       .concat(window.Moderation ? [window.Moderation.blocksCard()] : [])
       .concat(inst ? [inst] : [])
       .concat(rest)
@@ -3499,7 +3630,7 @@
     stopGame(); S.board = { week: null, all: null };
     S.kd = { question: blankGame(), fill: blankGame(), poll: blankGame() }; S.pollX = null; S.kind = 'question'; S.archiveKind = 'question'; S.sug = blankSug();
     S.members = []; S.stats = []; S.group = null; S.coins = {};
-    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false; S.mod = {};
+    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false; S.mod = {}; S.extra = {}; S.people = {}; S.ansVis = null;
     render();
   }
 
@@ -3878,6 +4009,8 @@
       dismissible: dismissible,  // временное окошко закрывается нажатием мимо (см. onOutsideClick)
       // модерация (moderation.js)
       showMsg: showMsg, showError: showError, mod: function () { return S.mod || {}; },
+      extra: function () { return S.extra || {}; }, extraSet: function (o) { S.extra = Object.assign(S.extra || {}, o); },
+      profileName: function () { return (S.profile && S.profile.display_name) || ''; },
       reloadDay: async function () { try { if (S.stage === 'app') await loadDay(); } catch (e) { /* тихо */ } render(); },
       // мини-профиль (people.js)
       person: person, memberInfo: memberInfo, go: go,
