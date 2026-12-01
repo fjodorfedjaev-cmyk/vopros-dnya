@@ -63,8 +63,9 @@ begin
   begin perform count(*) from public.avatar_bans; t := t || 'BANS'; exception when others then t := t || '-'; end;
   begin perform p.avatar_path from public.profiles p limit 1; t := t || 'COL'; exception when others then t := t || '-'; end;
   begin update public.profiles set avatar_path = ua || '/a1.webp' where id = uc; t := t || 'UPD'; exception when others then t := t || '-'; end;
+  begin delete from public.profiles where id = uc; t := t || 'DEL'; exception when others then t := t || '-'; end;
   perform set_config('role', 'postgres', true);
-  res := res || case when t = '-------' then E'ok   5 с сайта нельзя: avatar_set, avatar_begin, список на стирание, avatar_files, avatar_bans, столбец avatar_path (ни читать, ни менять)\n'
+  res := res || case when t = '--------' then E'ok   5 с сайта нельзя: avatar_set, avatar_begin, список на стирание, avatar_files, avatar_bans, столбец avatar_path (ни читать, ни менять), удалить профиль\n'
     else E'FAIL 5 ' || t || E'\n' end;
 
   -- 6. Ограниченный не загружает, но может вернуть стандартную

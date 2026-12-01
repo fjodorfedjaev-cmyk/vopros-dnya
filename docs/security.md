@@ -51,4 +51,4 @@
 
 ## Хранилище файлов и чтение профилей
 - Supabase Storage: одно закрытое хранилище `avatars` (своя картинка на аватарке). Писать в него может только Edge Function `avatar` (service role); читать — по временной ссылке, которую хранилище выдаёт только тем, кому виден профиль (`avatar_can_read`). Подробно — `avatars.md`.
-- Таблица `profiles`: сайту (`authenticated`) выдано чтение только 10 столбцов (`id, display_name, color, avatar, zodiac, created_at, deleted_at, tag, answer_visibility, visibility_chosen`) и правка 4 (`display_name, color, avatar, zodiac`); строки — по RLS (`profile_visible`). Новый столбец сам сайту не виден — выдавать явно, если нужен.
+- Таблица `profiles`: сайту (`authenticated`) выдано чтение только 10 столбцов (`id, display_name, color, avatar, zodiac, created_at, deleted_at, tag, answer_visibility, visibility_chosen`) и правка 4 (`display_name, color, avatar, zodiac`); строки — по RLS (`profile_visible`). Удалять строки профилей сайту нельзя (право снято; удаление аккаунта — `delete_my_account`). Новый столбец сам сайту не виден — выдавать явно, если нужен.

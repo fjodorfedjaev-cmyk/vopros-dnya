@@ -27,6 +27,8 @@ alter table public.profiles add column if not exists avatar_path text;
 -- Чтение профилей сайту — только прежние 10 столбцов (раньше право было на всю таблицу: новый столбец стал бы виден сам).
 revoke select on public.profiles from authenticated;
 grant select (id, display_name, color, avatar, zodiac, created_at, deleted_at, tag, answer_visibility, visibility_chosen) on public.profiles to authenticated;
+-- Удалять строки профилей сайту не нужно (удаление аккаунта — функция delete_my_account; правила RLS на удаление и так нет) — право убираем.
+revoke delete on public.profiles from authenticated, anon;
 
 -- 3. Все загруженные файлы (для лимита, жалоб и стирания) и запреты на загрузку
 create table if not exists public.avatar_files (

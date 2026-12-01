@@ -2,3 +2,4 @@ schema.sql
 *.sql
 .DS_Store
 tools/local-test/shots/
+tools/local-test/avatar-files/big-photo.jpg

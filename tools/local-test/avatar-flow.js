@@ -49,6 +49,9 @@ const rawUpload = (p, b64, type) => api(p, `const s = await sb.auth.getSession()
   const r = await fetch(window.APP_CONFIG.SUPABASE_URL + '/functions/v1/avatar', { method: 'POST', body: bin, headers: { Authorization: 'Bearer ' + s.data.session.access_token, apikey: window.APP_CONFIG.SUPABASE_KEY, 'Content-Type': a.t } });
   return { status: r.status, body: await r.json().catch(() => ({})) };`, { b: b64, t: type });
 const fs = require('fs');
+// большое фото (~4,5 МБ, 3000×2000, шум) — в репозиторий не кладём, делаем при первом запуске
+if (!fs.existsSync(FILES + 'big-photo.jpg')) require('child_process').execFileSync('python3', ['-c',
+  "from PIL import Image; import os; Image.frombytes('RGB', (3000, 2000), os.urandom(18000000)).save('" + FILES + "big-photo.jpg', quality=85)"]);
 const b64 = (f) => fs.readFileSync(FILES + f).toString('base64');
 async function closePop(p) { if (await p.locator('.set-pop:not([hidden])').count()) { await p.keyboard.press('Escape'); await sleep(300); } }
 async function openAvatarPop(p) {
@@ -109,7 +112,7 @@ const U_B = U.B.id;
   ok(Array.isArray(cPaths) && cPaths.length === 0 && cUrl.err, '3 чужой C: путь не отдают, ссылку на файл хранилище не даёт (' + cUrl.err + ')');
 
   // 4. A: загрузить, заменить, вернуть стандартную; счётчик смен
-  const ta = await uploadUI(A, 'meta.png');
+  const ta = await uploadUI(A, 'big-photo.jpg');   // большое фото (~5 МБ, 3000×2000): телефон уменьшит, на сервер уйдёт маленький файл
   const tb = await uploadUI(A, 'meta.webp');
   const stA = await rpcv(A, 'avatar_status');
   await openAvatarPop(A);

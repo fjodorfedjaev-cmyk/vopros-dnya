@@ -360,7 +360,7 @@
     else if (m.indexOf('duels_off') >= 0) text = 'Дуэли в Секторе выключены.';
     else if (m.indexOf('avatar_limit') >= 0) text = 'Сегодня картинку уже меняли 3 раза. Попробуй завтра.';
     else if (m.indexOf('avatar_banned') >= 0) text = 'Модератор убрал картинку — новую пока загрузить нельзя.';
-    else if (m.indexOf('avatar_too_big') >= 0) text = 'Картинка больше 2 МБ — выбери поменьше.';
+    else if (m.indexOf('avatar_too_big') >= 0) text = 'Картинка слишком большая: фото — до 10 МБ.';
     else if (m.indexOf('avatar_bad_type') >= 0) text = 'Подойдёт только картинка JPEG, PNG или WebP.';
     else if (m.indexOf('avatar_store_failed') >= 0 || m.indexOf('avatar_bad_path') >= 0) text = 'Не получилось сохранить картинку. Попробуй ещё раз.';
     else if (m.indexOf('invite_required') >= 0) text = 'Нужно приглашение: личная ссылка от участника.';
@@ -3703,9 +3703,10 @@
   /* ----- профиль ----- */
 
   /* ----- Своя картинка: загрузить / вернуть стандартную (сохраняется сразу, без «Сохранить») ----- */
-  // Картинку (JPEG, PNG, WebP до 2 МБ) телефон обрезает до квадрата по центру, уменьшает до 256×256 и перекодирует —
+  // Картинку (JPEG, PNG, WebP; исходник до 10 МБ) телефон обрезает до квадрата по центру, уменьшает до 256×256 и перекодирует —
   // так стираются данные съёмки (где и чем снято). Принимает файл Edge Function avatar: ещё раз проверяет тип и размер.
-  var AV_TYPES = ['image/jpeg', 'image/png', 'image/webp'], AV_MAX = 2 * 1024 * 1024, AV_SIDE = 256;
+  // AV_MAX — исходное фото на телефоне (до 10 МБ); на сервер уходит уменьшенный файл, сервер принимает до 2 МБ
+  var AV_TYPES = ['image/jpeg', 'image/png', 'image/webp'], AV_MAX = 10 * 1024 * 1024, AV_SIDE = 256;
   async function avLoadStatus() {
     var r = await sb.rpc('avatar_status');
     if (r.error) throw r.error;
@@ -3768,7 +3769,7 @@
       var why = st.why === 'restricted' || restricted ? 'Аккаунт ограничен модератором: свою картинку загрузить нельзя.'
         : st.why === 'avatar_banned' ? 'Модератор убрал картинку: новую можно загрузить ' + (st.ban_until ? 'после ' + fmtWhen(st.ban_until) : 'позже') + '.'
         : st.why === 'avatar_limit' ? 'Сегодня уже ' + st.per_day + ' смены картинки. Следующая — ' + (st.next_at ? fmtWhen(st.next_at) : 'завтра') + '.'
-        : 'JPEG, PNG или WebP до 2 МБ. Обрежем до квадрата и уменьшим, данные съёмки сотрём. Смен сегодня осталось: ' + st.left + ' из ' + st.per_day + '.';
+        : 'JPEG, PNG или WebP до 10 МБ. Обрежем до квадрата и уменьшим, данные съёмки сотрём. Смен сегодня осталось: ' + st.left + ' из ' + st.per_day + '.';
       var cur = st.path ? avTag(avatar(S.profile.display_name, S.profile.color, false, S.profile.avatar), S.userId) : null;
       if (cur) cur.classList.add('av-own-pic');
       box.replaceChildren.apply(box, [
