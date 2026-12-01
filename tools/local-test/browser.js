@@ -16,6 +16,14 @@ async function phone(browser, uid, errors, opts) {
     localStorage.setItem('push-hint-seen', '1');
     if (mode) localStorage.setItem('game-mode', mode);
   }, [uid, opts.mode || null]);
+  // режим установленного приложения (PWA): сайт смотрит на display-mode: standalone / navigator.standalone
+  if (opts.standalone) await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { get: () => true });
+    const mm = window.matchMedia.bind(window);
+    window.matchMedia = (q) => /display-mode:\s*standalone/.test(q)
+      ? { matches: true, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } }
+      : mm(q);
+  });
   await ctx.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ contentType: 'text/javascript', body: SHIM }));
   await ctx.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
   await ctx.route('https://fonts.gstatic.com/**', r => r.abort());
@@ -163,4 +171,9 @@ function shooter(dir) {
   return (p, name) => p.screenshot({ path: path.join(dir, name + '.png'), fullPage: true });
 }
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-module.exports = { launch, phone, openDurak, openPoker, openBluff, bluffMove, bluffDeck, pokerMove, moveIfMyTurn, chooseOpen, shooter, sleep };
+// Тестовая комната с ботами: вход теперь со страницы «Админ» (testRoom) — здесь включаем тот же режим прямо в открытой игре.
+async function testMode(p) {
+  await p.evaluate(() => { const m = document.querySelector('.dk.pk') ? window.Poker : document.querySelector('.dk.bf') ? window.Bluff : window.Durak; m.testRoom(); });
+  await p.waitForSelector('.dk-test-chip[aria-pressed="true"]', { timeout: 5000 });
+}
+module.exports = { testMode, launch, phone, openDurak, openPoker, openBluff, bluffMove, bluffDeck, pokerMove, moveIfMyTurn, chooseOpen, shooter, sleep };

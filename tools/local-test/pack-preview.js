@@ -1,4 +1,4 @@
-// Сценарий «Режим проверки паков» (23.11): только админ видит внизу Коллекции «Проверить паки (видно только тебе)».
+// Сценарий «Режим проверки паков» (23.11; вход с 01.12 — Профиль → «Админ» → «Открыть проверку паков»; в Коллекции ссылки нет).
 // В режиме проверки Коллекция показывается так, будто колода опустела: подарок, «Забрать», «Мои паки», открытие —
 // и всё это только на телефоне: база не меняется (копии, история, монеты, подарки). «Заново» с подарком 0–3,
 // Лавка выключена, у копий из проверки нет кнопок, «Выйти» — всё как было. Друг ссылки не видит.
@@ -33,16 +33,19 @@ async function tapThrough(p) {
   await f.locator('.bn-item', { hasText: 'Коллекция' }).click();
   await f.waitForSelector('.ko', { timeout: 8000 });
   await B.sleep(500);
-  ok('друг ссылки «Проверить паки» не видит', !(await f.locator('.kpv-link').count()));
+  ok('у друга нет ни ссылки в Коллекции, ни кнопки «Админ»', !(await f.locator('.kpv-link').count()) && (await f.locator('.bn-item', { hasText: 'Профиль' }).click(), await B.sleep(800), !(await f.locator('.adm-link').count())));
 
   const p = await B.phone(browser, admin, errors, { tag: 'админ' });
   await p.locator('.bn-item', { hasText: 'Коллекция' }).click();
   await p.waitForSelector('.ko', { timeout: 8000 });
   await B.sleep(600);
-  ok('у админа внизу Коллекции — «Проверить паки (видно только тебе)»', (await p.locator('.kpv-link').textContent()).includes('Проверить паки'));
+  ok('в Коллекции ссылки «Проверить паки» больше нет', !(await p.locator('.kpv-link').count()));
   ok('до проверки — обычный блок открытия', /Открыть за/.test(await p.locator('.ko-open').textContent()));
   const realCount = (await p.locator('.ka-count').textContent()).trim();
-  await p.locator('.kpv-link').click();
+  await p.locator('.bn-item', { hasText: 'Профиль' }).click();
+  await p.locator('.adm-link').click();
+  await p.getByRole('button', { name: 'Открыть проверку паков' }).click();
+  await p.waitForSelector('section.kpv', { timeout: 8000 });
   await B.sleep(500);
   await shot(p, 'pv_start');
   ok('проверка: плашка «Режим проверки паков», подарок «3 пака», «Забрать»', (await p.locator('.kpv-t b').textContent()).includes('Режим проверки')

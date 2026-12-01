@@ -67,7 +67,7 @@ const checks = []; const ok = (name, cond, extra) => { checks.push([name, !!cond
   await shot(A, 'bfs_form');
   const fits = await A.evaluate(() => { const f = document.querySelector('.duel-form').getBoundingClientRect(); return [...document.querySelectorAll('.bf-ticks span')].every(s => { const r = s.getBoundingClientRect(); return r.left >= f.left && r.right <= f.right; }); });
   ok('подписи делений не вылезают за карточку', fits);
-  await A.locator('.dk-test-chip').click();
+  await B.testMode(A);
   await A.getByRole('button', { name: 'Открыть тестовую комнату' }).click();
   await A.waitForSelector('.duel-lobby');
   const row = q("select low_rank || '-' || high_rank || '-' || jokers from public.bluff_rooms order by id desc limit 1");

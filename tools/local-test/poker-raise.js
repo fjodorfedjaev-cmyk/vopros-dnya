@@ -18,7 +18,7 @@ const txt = (n) => String(Math.round(n * 100) / 100).replace('.', ',');
   const A = await B.phone(browser, admin, errors, { tag: 'админ' });
   await B.openPoker(A);
   await A.getByRole('button', { name: 'Новый стол' }).click();
-  await A.locator('.dk-test-chip').click();
+  await B.testMode(A);
   await A.getByRole('button', { name: 'Открыть стол с ботами' }).click();
   await A.waitForSelector('.pk-table');
   await A.getByRole('button', { name: '+ бот' }).click();

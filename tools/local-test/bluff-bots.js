@@ -17,10 +17,9 @@ const other = q('select id from public.profiles where id not in (select user_id 
   await B.openBluff(A); await B.openBluff(O);
   await shot(A, 'bf_lobby');
   await A.getByRole('button', { name: 'Новая комната' }).click();
-  await A.waitForSelector('.dk-test-chip', { timeout: 5000 });
   await B.bluffDeck(A, +LOW, +HIGH, +JOKERS);
   await shot(A, 'bf_form');
-  await A.locator('.dk-test-chip').click();
+  await B.testMode(A);
   await shot(A, 'bf_form_test');
   await A.getByRole('button', { name: 'Открыть тестовую комнату' }).click();
   await A.waitForSelector('.duel-lobby');

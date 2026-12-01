@@ -23,8 +23,17 @@ async function openOne(p, first) {
   await p.waitForSelector('.ko', { timeout: 8000 });
   await B.sleep(400);
   await shot(p, 'cr_start');
-  ok('блок открытия: серия, «1 случайная карточка», «Открыть за 300»', (await p.locator('.ko-title').textContent()).includes('Начало')
-    && (await p.locator('.ko-sub').textContent()).includes('1 случайная') && /Открыть за 300/.test(await p.locator('.ko-open').textContent()));
+  ok('блок открытия: серия, без надписи «1 случайная карточка», «Открыть за 300»', (await p.locator('.ko-title').textContent()).includes('Начало')
+    && !(await p.locator('.ko-sub').count()) && /Открыть за 300/.test(await p.locator('.ko-open').textContent()));
+  await p.locator('.ko-odds').click();
+  await p.waitForSelector('.kx-list');
+  const oddsTxt = await p.locator('.kx-list').locator('..').innerText();
+  await shot(p, 'cr_odds');
+  ok('«Что может выпасть»: редкости по названию (Обычная … Легендарная), без списков карточек и цветов, понятный текст про цену',
+    !(await p.locator('.kx-cards').count()) && /Обычная[\s\S]*Легендарная/.test(oddsTxt) && !/золот|фиолет|синяя|зелён|серые/.test(oddsTxt)
+    && oddsTxt.includes('пока осталась хоть одна Легендарная — 300 монет') && oddsTxt.includes('остались только Обычные — 100'));
+  await p.keyboard.press('Escape'); await B.sleep(300);
+  if (await p.locator('.kb-sheet').count()) { await p.mouse.click(8, 8); await B.sleep(300); }
   ok('«Осталось в колоде: 85 из 85»', (await p.locator('.ko-meta').textContent()).includes('Осталось в колоде: 85 из 85'));
   ok('альбом 0 / 20, все 20 — силуэты', (await p.locator('.ka-count').textContent()).trim() === '0 / 20' && await p.locator('.ka-tile.miss').count() === 20);
   // шансы
@@ -108,12 +117,11 @@ async function openOne(p, first) {
   await p.locator('.me-shelf').click();
   await p.waitForSelector('.ko', { timeout: 5000 });
   ok('нажатие на витрину в Профиле открывает Коллекцию', true);
-  // лавка (выбор карточки на продажу — старая сетка) по-прежнему открывается
+  // Лавка: «Рынок» и «Мои сделки», вкладки «Продать» нет (продажа — из Коллекции)
   await p.locator('.coll-switch button', { hasText: 'Лавка' }).click();
-  await p.locator('.mk-tabs button', { hasText: 'Продать' }).click();
-  await p.waitForSelector('.mk-pick-grid .kt');
-  await shot(p, 'cr_market_pick');
-  ok('Лавка → «Продать»: свои карточки видны', await p.locator('.mk-pick-grid .kt').count() >= 1);
+  await p.waitForSelector('.mk-tabs');
+  await shot(p, 'cr_market_tabs');
+  ok('Лавка: вкладки «Рынок» и «Мои сделки», без «Продать»', (await p.locator('.mk-tabs button').allInnerTexts()).map(t => t.replace(/\d+/g, '').trim()).join('/') === 'Рынок/Мои сделки');
   console.log(results.join('\n'));
   console.log(errors.length ? errors.slice(0, 20).join('\n') : 'ошибок на странице нет');
   await browser.close();

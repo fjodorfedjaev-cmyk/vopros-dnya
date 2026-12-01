@@ -306,7 +306,7 @@
     ]);
     var testRow = null;
     var note = el('p', { class: 'duel-label pk-note', text: 'Фишки ненастоящие и не кончаются — монеты не тратятся.' });
-    if (K.admin) {
+    if (K.admin && K.test) {   // режим включается со страницы «Админ» в Профиле; нажатие на чип — выключить
       var tb = el('button', { type: 'button', class: 'chip duel-chip dk-test-chip', 'aria-pressed': String(K.test) }, [el('span', { text: 'С ботами, на фишки' })]);
       tb.addEventListener('click', function () { K.test = !K.test; tb.setAttribute('aria-pressed', String(K.test)); sync(); });
       testRow = el('div', { class: 'dk-test-row' }, [tb]);
@@ -998,5 +998,7 @@
   function leave() { stopListPoll(); stopPoll(); }
 
   function withApi(f) { return function () { if (!A) A = window.AppAPI; return f.apply(null, arguments); }; }
-  window.Poker = { view: withApi(view), enter: enter, leave: leave, isOpen: isOpen, open: withApi(openTable), init: function () { A = window.AppAPI; } };
+  // Со страницы «Админ»: открыть форму новой комнаты сразу в тестовом режиме (с ботами). Право проверяет база.
+  function testRoom() { K.test = true; K.form = true; if (!K.buy) resetBuy(); if (K.rootEl && K.rootEl.isConnected && !K.open) paint(true); }
+  window.Poker = { view: withApi(view), enter: enter, leave: leave, isOpen: isOpen, open: withApi(openTable), testRoom: testRoom, init: function () { A = window.AppAPI; } };
 })();

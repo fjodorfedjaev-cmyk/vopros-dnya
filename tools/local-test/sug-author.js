@@ -64,7 +64,9 @@ async function openSuggest(p, kind) {
 
   // 2. админ: пометка без имени, одобряет
   const ad = await phone(browser, admin, errors, 'админ');
-  await openSuggest(ad, 'Вопрос');
+  await ad.locator('.bn-item', { hasText: 'Профиль' }).click();   // очередь — на странице «Админ» в Профиле
+  await ad.locator('.adm-link').click();
+  await ad.waitForSelector('#sug-admin .sug-item', { timeout: 8000 });
   const adm = await ad.locator('#sug-admin').textContent();
   ok(/Автор попросил показать имя/.test(adm) && !adm.includes(authorName), 'у админа: «Автор попросил показать имя», а самого имени нет');
   await ad.locator('#sug-admin').scrollIntoViewIfNeeded();

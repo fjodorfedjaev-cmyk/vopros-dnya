@@ -1,9 +1,9 @@
-// «Наблюдать» в картах, «Участники» в Профиле (5,5 строки).
+// «Наблюдать» в картах; в Профиле таблицы «Участники» нет (с 01.12).
 //  Дурак: двое играют (ходы — прямо в базе), третий в браузере видит «Наблюдать», смотрит стол (без своих карт,
 //    над столом «наблюдаешь» и «К комнатам»), игра идёт — ошибок нет; второй вышел — «ИГРА ОКОНЧЕНА» без «Ещё раз».
 //  Верю — не верю: шестеро играют, седьмой наблюдает (внизу — первый игрок, в круге — пятеро), ходы идут; итог без «Ещё раз».
 //  Покер: двое за столом — у третьего «Наблюдать» рядом с «Сесть», за столом «Ты наблюдаешь», карт игроков не видно.
-//  Профиль: таблица «Участники» — видно 5 строк и половину шестой, прокручивается.
+//  Профиль: таблицы «Участники» нет.
 //   DB=wt node watch.js         (WIDTH / HEIGHT — размер телефона; если участников меньше 7 — добавит недостающих)
 // Нужно: база с миграциями 08_watch.sql (Дурак) и 03_watch.sql (Верю — не верю) — строка в README; DB=wt node server.js
 const { execFileSync } = require('child_process');
@@ -137,24 +137,11 @@ function bluffStep(room, ids) {
 
   ok(Number(q(`select public.coins_of('${watcher}')`)) === w0, 'монеты наблюдателя не менялись');
 
-  // ===== Профиль: «Участники» — 5,5 строки =====
+  // ===== Профиль: таблицы «Участники» больше нет (01.12, рейтинг — в «Друзьях») =====
   await W.locator('.bn-item', { hasText: 'Профиль' }).click();
-  const wrap = W.locator('.members-wrap');
-  await wrap.waitFor({ timeout: 8000 });
+  await W.waitForSelector('.me-cards', { timeout: 8000 });
   await B.sleep(500);
-  const m = await wrap.evaluate((el) => {
-    const r = el.getBoundingClientRect(), rows = [...el.querySelectorAll('tbody tr')];
-    const visible = rows.map((tr) => { const b = tr.getBoundingClientRect(); return Math.max(0, Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top)) / b.height; });
-    return { n: rows.length, seen: visible.reduce((a, x) => a + x, 0), scroll: el.scrollHeight > el.clientHeight };
-  });
-  ok(m.n <= 5 || (m.scroll && Math.abs(m.seen - 5.5) < 0.25), 'Участники: строк ' + m.n + ', видно ' + m.seen.toFixed(2) + ', прокрутка ' + m.scroll);
-  await wrap.scrollIntoViewIfNeeded();
-  await shot(W, 'watch-members');
-  await wrap.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-  await B.sleep(200);
-  const headTop = await W.locator('.members-wrap thead th').first().evaluate((th) => th.getBoundingClientRect().top - th.closest('.members-wrap').getBoundingClientRect().top);
-  ok(Math.abs(headTop) < 6, 'Участники: прокрутил вниз — шапка осталась сверху');
-  await shot(W, 'watch-members-scrolled');
+  ok(!(await W.locator('.members-wrap').count()), 'в Профиле нет таблицы «Участники»');
 
   ok(errors.length === 0, 'ошибок на странице нет' + (errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''));
   await browser.close();

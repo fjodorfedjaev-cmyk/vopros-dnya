@@ -1413,6 +1413,9 @@
     c.setAttribute('title', 'Монеты: ' + fmt(balance()));
   }
   function pointsWord(n) { return plural(n, 'монета', 'монеты', 'монет'); }
+  // Сколько прибавилось с прошлого баланса — до сотых (без хвостов вида 29,999999 от вычитания дробных чисел в браузере).
+  function gainSince(before) { return Math.round((balance() - before) * 100) / 100; }
+  function gainToast(n) { toast('+' + fmt(n) + ' ' + (n % 1 ? 'монеты' : pointsWord(n)) + ' 🪙'); }
 
   function startPolling() {
     if (!S.timer) S.timer = setInterval(refreshQuietly, POLL_MS);
@@ -2023,12 +2026,12 @@
 
   /* ----- основной экран ----- */
 
-  var TITLES = { friends: 'Друзья', mod: 'Модерация', today: 'Вопрос дня', fill: 'Слово дня', poll: 'Выбор дня', horo: 'Гороскоп дня', game: 'Сектор', casino: 'Казино', cards: 'Коллекция', archive: 'Архив', suggest: 'Свой вопрос', profile: 'Профиль' };
+  var TITLES = { friends: 'Друзья', mod: 'Модерация', today: 'Вопрос дня', fill: 'Слово дня', poll: 'Выбор дня', horo: 'Гороскоп дня', game: 'Сектор', casino: 'Казино', cards: 'Коллекция', archive: 'Архив', suggest: 'Свой вопрос', admin: 'Админ', profile: 'Профиль' };
   // «Коллекция» — в центре: самое заметное место. Гороскоп живёт в переключателе вкладки «Вопрос».
   // Казино живёт внутри «Игр» (режим игры), на его месте — «Друзья».
   var TABS = [['today', 'Вопрос'], ['game', 'Игры'], ['cards', 'Коллекция'], ['friends', 'Друзья'], ['profile', 'Профиль']];
   // «Вопрос», «Слово», «Выбор» и «Гороскоп» живут на одной вкладке: внутри переключатель.
-  function navKey(view) { return view === 'fill' || view === 'poll' || view === 'horo' ? 'today' : view === 'mod' ? 'profile' : view; }
+  function navKey(view) { return view === 'fill' || view === 'poll' || view === 'horo' ? 'today' : view === 'mod' || view === 'admin' ? 'profile' : view; }
   function navTarget(key) { return key === 'today' ? (S.lastDay || 'today') : key; }
   function titleFor(view) {
     if (view === 'archive') return S.archiveKind === 'fill' ? 'Прошлые фразы' : 'Прошлые вопросы';
@@ -2100,6 +2103,16 @@
         if (S.view !== view) return;
       }
     }
+    if (view === 'admin') {
+      render();
+      try { await loadSuggest(); S.sug.err = null; } catch (e) { S.sug.err = e; }
+      if (S.view !== view) return;
+      if (S.sug.pickPending) {   // пришли из уведомления «Новое предложение» — сразу вид, где оно ждёт
+        S.sug.pickPending = false;
+        var pa = S.sug.pending || [];
+        if (pa.length && !pa.some(function (x) { return x.s_kind === S.sug.admKind; })) S.sug.admKind = pa[0].s_kind;
+      }
+    }
     if (view === 'suggest') {
       render();
       try { await loadSuggest(); S.sug.err = null; } catch (e) { S.sug.err = e; }
@@ -2151,6 +2164,7 @@
     else if (S.view === 'cards') body = window.Collection ? [window.Collection.view()] : [el('p', { class: 'empty', text: 'Коллекция не загрузилась. Обнови страницу.' })];
     else if (S.view === 'archive') body = viewArchive();
     else if (S.view === 'suggest') body = viewSuggest();
+    else if (S.view === 'admin') body = viewAdmin();
     else if (S.view === 'profile') body = viewProfile();
     else if (S.view === 'friends') body = window.Friends ? window.Friends.view() : [el('p', { class: 'empty', text: 'Друзья не загрузились. Обнови страницу.' })];
     else if (S.view === 'mod') body = window.Moderation ? window.Moderation.view() : [el('p', { class: 'empty', text: 'Модерация не загрузилась. Обнови страницу.' })];
@@ -2396,8 +2410,8 @@
       S.pollBusy = false;
       fillPoll(sect);
       if (first) pollReveal(sect, 1);
-      var gained = balance() - balBefore;
-      if (first && gained > 0) toast('+' + gained + ' ' + pointsWord(gained) + ' 🪙');
+      var gained = gainSince(balBefore);
+      if (first && gained > 0) gainToast(gained);
     } catch (e) {
       S.pollBusy = false;
       fillPoll(sect);
@@ -2416,8 +2430,8 @@
       S.pollBusy = false;
       fillPoll(sect);
       if (first) pollReveal(sect, x.slot);
-      var gained = balance() - balBefore;
-      if (first && gained > 0) toast('+' + gained + ' ' + pointsWord(gained) + ' 🪙');
+      var gained = gainSince(balBefore);
+      if (first && gained > 0) gainToast(gained);
     } catch (e) {
       S.pollBusy = false;
       var day = /poll_day_over|poll_extra_gone/.test(String(e && e.message));
@@ -2508,8 +2522,8 @@
           // Большой праздник — только на вехах серии.
           var st = myStats();
           if (firstToday && !wasToday && st && [3, 7, 30, 100].indexOf(st.current_streak) >= 0) showCelebration();
-          var gained = balance() - balBefore;
-          if (gained > 0) setTimeout(function () { toast('+' + gained + ' ' + pointsWord(gained) + ' 🪙'); }, reduceMotion ? 0 : 600);
+          var gained = gainSince(balBefore);
+          if (gained > 0) setTimeout(function () { gainToast(gained); }, reduceMotion ? 0 : 600);
         } catch (e) {
           showError(msg, e);
           btn.disabled = false;
@@ -2565,53 +2579,8 @@
       out.push(shelf);
     }
 
-    var rows = S.stats.map(function (s) {
-      var me = s.user_id === S.userId;
-      return el('tr', { class: me ? 'me-row' : null }, [
-        el('th', { scope: 'row' }, [
-          person(s.user_id, [
-            avatar(s.display_name, s.color, true, s.avatar),
-            el('span', { class: 'who-name' }, [
-              el('span', { text: s.display_name + (me ? ' (ты)' : '') })
-            ])
-          ], { cls: 'who who-btn', label: 'Профиль: ' + s.display_name })
-        ]),
-        el('td', { text: s.current_streak ? FIRE + ' ' + s.current_streak : '—' }),
-        el('td', { class: 'col-best', text: String(s.best_streak) }),
-        el('td', { text: String(s.total_answers) }),
-        el('td', { class: 'col-coins', text: S.coins && S.coins[s.user_id] !== undefined ? fmt(Math.floor(S.coins[s.user_id])) : '…' })
-      ]);
-    });
-    // Видно 5 строк и половину шестой — понятно, что список прокручивается
-    var membersWrap = el('div', { class: 'card table-wrap members-wrap' }, [
-        el('table', { class: 'board' }, [
-          el('thead', null, [el('tr', null, [
-            el('th', { scope: 'col', text: 'Кто' }),
-            el('th', { scope: 'col', text: 'Серия' }),
-            el('th', { scope: 'col', class: 'col-best', text: 'Рекорд' }),
-            el('th', { scope: 'col', text: 'Ответы' }),
-            el('th', { scope: 'col', class: 'col-coins', text: 'Монеты' })
-          ])]),
-          el('tbody', null, rows)
-        ])
-      ]);
-    fitMembers(membersWrap);
-    out.push(el('section', { class: 'sect' }, [el('h2', { text: 'Участники' }), membersWrap]));
+    // Таблицы «Участники» больше нет: рейтинг — во вкладке «Друзья» (среди друзей и в компании).
     return out;
-  }
-
-  // Высота таблицы «Участники»: шапка + 5,5 строки (меряем, когда таблица уже на экране)
-  function fitMembers(wrap, tries) {
-    requestAnimationFrame(function () {
-      if (!wrap.isConnected) { if ((tries || 0) < 20) fitMembers(wrap, (tries || 0) + 1); return; }
-      var head = wrap.querySelector('thead'), rows = wrap.querySelectorAll('tbody tr');
-      if (rows.length <= 5) { wrap.style.maxHeight = ''; return; }
-      var h = head.getBoundingClientRect().height;
-      for (var i = 0; i < 5; i++) h += rows[i].getBoundingClientRect().height;
-      h += rows[5].getBoundingClientRect().height / 2;
-      var cs = getComputedStyle(wrap);
-      wrap.style.maxHeight = Math.round(h + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)) + 'px';
-    });
   }
 
   /* ----- меню своего ответа: нажимаешь на ответ — появляются действия ----- */
@@ -2928,7 +2897,7 @@
     var p = S.points || {};
     return {
       best: Math.max(gameBest(), row.best_all || 0), valid: row.valid,
-      points: S.points ? Math.max(0, balance() - balBefore) : null,
+      points: S.points ? Math.max(0, gainSince(balBefore)) : null,
       gameToday: p.game_today || 0
     };
   }
@@ -3273,17 +3242,11 @@
 
   // Кнопка в шапке карточки «Вопроса», «Слова» и «Выбора». У админа на ней — сколько предложений ждёт проверки.
   // Сколько предложений этого вида ждёт проверки (только для админа)
-  function sugPendingOf(kind) {
-    return S.sug.admin && S.sug.pending ? S.sug.pending.filter(function (x) { return x.s_kind === kind; }).length : 0;
-  }
   function suggestBtn(kind) {
-    var n = sugPendingOf(kind);
-    var badge = el('span', { class: 'seg-badge sug-badge', id: 'sug-badge', 'data-kind': kind, text: String(n), title: 'Ждут проверки' });
-    badge.hidden = !n;
     return el('button', {
       type: 'button', class: 'sug-btn', 'aria-label': kind === 'fill' ? 'Предложить свою фразу' : 'Предложить свой вопрос',
       onclick: function (ev) { ev.stopPropagation(); openSuggest(kind); }
-    }, [ico('plus'), 'Предложить', badge]);
+    }, [ico('plus'), 'Предложить']);
   }
   function openSuggest(kind) {
     S.sug.kind = kind;
@@ -3313,11 +3276,13 @@
       updateSugBadge();
     } catch (e) { /* не страшно */ }
   }
+  // Сколько ждёт проверки — на кнопке «Админ» в Профиле и на переключателе страницы «Админ»
   function updateSugBadge() {
-    var b = document.getElementById('sug-badge');
-    if (!b) return;
-    var n = sugPendingOf(b.getAttribute('data-kind') || 'question');
-    b.textContent = String(n); b.hidden = !n;
+    var n = S.sug.admin ? (S.sug.pending || []).length : 0;
+    var b = document.getElementById('adm-badge');
+    if (b) { b.textContent = String(n); b.hidden = !n; }
+    var a = document.getElementById('adm-sug');
+    if (a) fillAdmSug(a);
   }
   // Поле для текста предложения: не растягивается рукой, а само подстраивает высоту под текст
   function autoGrow(ta) {
@@ -3359,11 +3324,6 @@
     var form = el('section', { class: 'sect', id: 'sug-form' });
     fillSugForm(form);
     var out = [back, form];
-    if (S.sug.admin) {
-      var adm = el('section', { class: 'sect', id: 'sug-admin' });
-      fillSugAdmin(adm);
-      out.push(adm);
-    }
     var mine = el('section', { class: 'sect', id: 'sug-mine' });
     fillSugMine(mine);
     out.push(mine);
@@ -3375,7 +3335,7 @@
     sect.replaceChildren();
     // Вид (Вопрос / Слово / Выбор) переключает и форму, и списки ниже: видно только предложения этого вида
     var seg = el('div', { class: 'segment three', role: 'group', 'aria-label': 'Что предложить' }, SUG_KINDS.map(function (x) {
-      var n = sugPendingOf(x[0]);
+      var n = 0;   // счётчики «ждут проверки» — на странице «Админ»
       return el('button', {
         type: 'button', 'aria-pressed': String(k === x[0]), 'aria-label': n ? x[1] + ', ждут проверки: ' + n : null,
         onclick: function () {
@@ -3536,8 +3496,64 @@
 
   // Очередь на проверку (видит только админ). Текст и варианты можно поправить перед «Одобрить».
   // Видно только предложения выбранного вида (Вопрос / Слово / Выбор); сколько ждёт у других видов — на переключателе.
+  /* ----- Страница «Админ» (только админу; права проверяет база: is_admin внутри каждой функции) ----- */
+  // Сюда собраны входы, которые раньше были разбросаны: проверка «Своих вопросов» (была на странице «Свой вопрос»
+  // и значком во вкладке «Вопрос»), «Проверить паки» (низ Коллекции), тестовые комнаты с ботами (чип в форме комнаты).
+  function adminButton() {
+    var n = (S.sug.pending || []).length;
+    var badge = el('span', { class: 'seg-badge adm-badge', id: 'adm-badge', text: String(n), title: 'Ждут проверки' });
+    badge.hidden = !n;
+    return el('button', { type: 'button', class: 'btn mod-link adm-link', onclick: function () { go('admin'); } },
+      ['Админ: вопросы, паки, тестовые комнаты', badge]);
+  }
+  function viewAdmin() {
+    var back = el('div', { class: 'back-row' }, [el('button', {
+      type: 'button', class: 'link quiet back-link', text: '← Профиль', onclick: function () { switchTab('profile', 'right'); }
+    })]);
+    if (S.sug.err) { var em = el('p', { class: 'msg' }); showError(em, S.sug.err); return [back, em]; }
+    if (!S.sug.mine) return [back, el('p', { class: 'muted', text: 'Загружаю…' })];
+    if (!S.sug.admin) return [back, el('p', { class: 'empty', text: 'Эта страница — только для админа.' })];
+    var sug = el('section', { class: 'sect', id: 'adm-sug' });
+    fillAdmSug(sug);
+    function gameBtn(text, mode, mod) {
+      return el('button', { type: 'button', class: 'btn', text: text, onclick: function () {
+        if (window[mod] && window[mod].testRoom) window[mod].testRoom();
+        if (window.AppAPI && window.AppAPI.openGame) window.AppAPI.openGame(mode);
+      } });
+    }
+    return [back, sug,
+      el('section', { class: 'card stack adm-card' }, [
+        el('h3', { class: 'md-sub', text: 'Проверить паки' }),
+        el('p', { class: 'muted', text: 'Коллекция в режиме проверки: подарок, покупка и открытие паков понарошку — монеты и карточки не меняются.' }),
+        el('div', { class: 'row' }, [el('button', { type: 'button', class: 'btn', text: 'Открыть проверку паков', onclick: function () {
+          if (window.Collection && window.Collection.preview) window.Collection.preview();
+          go('cards');
+        } })])
+      ]),
+      el('section', { class: 'card stack adm-card' }, [
+        el('h3', { class: 'md-sub', text: 'Тестовые комнаты с ботами' }),
+        el('p', { class: 'muted', text: 'Видны только тебе, без ставки и уведомлений. Откроется форма новой комнаты в тестовом режиме.' }),
+        el('div', { class: 'row co-play-acts' }, [gameBtn('Дурак', 'durak', 'Durak'), gameBtn('Покер', 'poker', 'Poker'), gameBtn('Верю — не верю', 'bluff', 'Bluff')])
+      ])
+    ];
+  }
+  // «Свои вопросы» на проверке: переключатель Вопрос / Слово / Выбор со счётчиками и список
+  function fillAdmSug(sect) {
+    var k = S.sug.admKind || 'question';
+    var seg = el('div', { class: 'segment three', role: 'group', 'aria-label': 'Что проверить' }, SUG_KINDS.map(function (x) {
+      var n = (S.sug.pending || []).filter(function (p) { return p.s_kind === x[0]; }).length;
+      return el('button', {
+        type: 'button', 'aria-pressed': String(k === x[0]), 'aria-label': n ? x[1] + ', ждут проверки: ' + n : null,
+        onclick: function () { if (S.sug.admKind === x[0]) return; S.sug.admKind = x[0]; fillAdmSug(sect); }
+      }, [x[1], n ? el('span', { class: 'seg-badge', 'aria-hidden': 'true', text: String(n) }) : null]);
+    }));
+    var list = el('div', { id: 'sug-admin' });
+    fillSugAdmin(list);
+    sect.replaceChildren(el('h2', { text: '«Свои вопросы» на проверке' }), seg, list);
+  }
+
   function fillSugAdmin(sect) {
-    var k = S.sug.kind;
+    var k = S.sug.admKind || 'question';
     var list = (S.sug.pending || []).filter(function (x) { return x.s_kind === k; });
     sect.replaceChildren(el('h2', { text: 'Ждут проверки' + (list.length ? ' · ' + list.length : '') }));
     if (!list.length) { sect.appendChild(el('p', { class: 'muted small', text: k === 'fill' ? 'Новых фраз нет.' : k === 'poll' ? 'Новых «Выборов» нет.' : 'Новых вопросов нет.' })); return; }
@@ -3685,6 +3701,7 @@
       bZodiac.replaceChildren(el('span', { class: 'set-vis zod-g', 'aria-hidden': 'true', text: z ? null : '?' }, z ? [ico(z[0])] : []), el('span', { class: 'set-l', text: z ? z[2] : 'Знак' }));
       var opened = S.profileOpen;
       [['avatar', bAvatar], ['color', bColor], ['zodiac', bZodiac]].forEach(function (x) { x[1].setAttribute('aria-expanded', String(opened === x[0] || (opened === 'mix' && x[0] === 'color'))); });
+      setWrap.classList.toggle('open', !!opened);   // кнопки поверх затемнения — только пока окошко открыто
       if (!opened) { panel.hidden = true; back.hidden = true; panel.replaceChildren(); return; }
       panel.hidden = false; back.hidden = false;
       var title = opened === 'avatar' ? 'Аватарка' : opened === 'color' ? 'Цвет' : opened === 'mix' ? 'Свой цвет' : 'Знак зодиака';
@@ -3752,7 +3769,7 @@
       legalLinks()
     ]);
     var inst = installCard();
-    var stats = viewStats(); // [серия и монеты, моя витрина, участники]
+    var stats = viewStats(); // [серия и монеты, моя витрина]
     var shelf = stats.filter(function (n) { return n.classList && n.classList.contains('me-shelf'); });
     var rest = stats.slice(1).filter(function (n) { return shelf.indexOf(n) < 0; });
     // Порядок: серия и монеты → моя витрина → настройки профиля → уведомления → остальное
@@ -3763,6 +3780,7 @@
       el('p', { text: 'Пока можно смотреть и играть. Твои ответы видишь только ты и модератор; комментарии, «Свой вопрос», смена имени и создание комнат — недоступны.' })
     ]));
     if (mod.moderator) modBits.push(el('button', { type: 'button', class: 'btn mod-link', text: 'Модерация: жалобы и решения', onclick: function () { go('mod'); } }));
+    if (S.sug.admin) modBits.push(adminButton());
     var ex = S.extra || {};
     var visCard = ex.loaded && window.Friends ? el('div', { class: 'card stack vis-card' }, [
       el('h3', { class: 'md-sub', text: 'Мои ответы' }),
@@ -4142,7 +4160,7 @@
     if (!tab) return;
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* ничего */ }
     if (tab === 'market') { if (window.Collection && window.Collection.setMode) window.Collection.setMode('market'); tab = 'cards'; }
-    if (tab === 'suggest') { S.sug.from = 'today'; S.sug.pickPending = true; if (tab !== S.view) go('suggest'); return; }
+    if (tab === 'suggest') { S.sug.pickPending = true; if (S.view !== 'admin') go('admin'); return; }   // уведомление админу «Новое предложение»
     if (tab === 'duel') {   // старые ссылки из уведомлений о дуэлях — просто открыть Сектор
       S.gameMode = 'sector'; try { localStorage.setItem('game-mode', 'sector'); } catch (e) { /* ничего */ }
       if (S.view === 'game') { render(); if (window.Duels) window.Duels.enter(); return; }

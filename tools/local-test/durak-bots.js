@@ -14,8 +14,7 @@ const other = q('select id from public.profiles where id not in (select user_id 
   const O = await B.phone(browser, other, errors, { tag: 'друг' });
   await B.openDurak(A); await B.openDurak(O);
   await A.getByRole('button', { name: 'Новая комната' }).click();
-  await A.waitForSelector('.dk-test-chip', { timeout: 5000 });
-  await A.locator('.dk-test-chip').click();
+  await B.testMode(A);
   await shot(A, 'bots_form');
   await A.getByRole('button', { name: 'Открыть тестовую комнату' }).click();
   await A.waitForSelector('.duel-lobby');

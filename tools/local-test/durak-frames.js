@@ -8,7 +8,7 @@ const admin = q('select user_id from public.admins limit 1');
   const A = await B.phone(browser, admin, errors, { tag: 'админ' });
   await B.openDurak(A);
   await A.getByRole('button', { name: 'Новая комната' }).click();
-  await A.locator('.dk-test-chip').click();
+  await B.testMode(A);
   await A.getByRole('button', { name: 'Открыть тестовую комнату' }).click();
   await A.waitForSelector('.duel-lobby');
   for (let i = 0; i < 2; i++) { await A.getByRole('button', { name: 'Добавить бота' }).click(); await B.sleep(400); }

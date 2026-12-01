@@ -3,7 +3,7 @@
    Что выпало — решает база (функция cards_open) в момент оплаты. Нажатия при открытии ничего не меняют,
    они только красиво раскрывают уже выпавшую карточку. Даже если закрыть приложение посередине,
    карточка уже лежит в коллекции.
-   Лавка: карточки друг другу за монеты — «Рынок» (одна строка на карточку, страница карточки), «Продать», «Мои сделки».
+   Лавка: карточки друг другу за монеты — «Рынок» (одна строка на карточку, страница карточки), «Мои сделки»; продать — из Коллекции.
    Заявка на покупку: «куплю любой номер не дороже N», монеты откладываются; выставили не дороже — продано сразу.
    Продавец получает цену минус 10% (не меньше 0,01) — это сгорает.
    Все деньги считает база (market_sell / market_buy / market_bid …), сайт только показывает расчёт заранее.
@@ -11,7 +11,7 @@
    Подарок забирают в блоке открытия («Забрать»), паки лежат в альбоме — плиткой после легендарной (как новая редкость);
    открыть пак — cards_pack_open (что выпадет,
    решает база в момент открытия), продать — в Лавке, как карточку (пак — «карточка» серии с редкостью 'pack').
-   Покупка паков (23.11): две недели после конца серии пак можно купить за 600 (cards_pack_buy, без ограничения).
+   Покупка паков (23.11): две недели после конца серии пак можно купить за 500 (app_settings.pack_price) (cards_pack_buy, без ограничения).
    Первую неделю — на месте колоды, вторую — полосой над блоком коллекции; таймер до конца продажи (часы — по базе).
    Режим проверки паков (только админ): Коллекция показывается так, будто колода уже опустела, — подарок, «Забрать»,
    «Мои паки», открытие. Всё происходит только на телефоне (K.pv), в базу ничего не пишется; «Выйти» — всё как было.
@@ -23,10 +23,10 @@
   var SERIES = 1;               // серия «Начало»
   var K = { catalog: null, my: null, deck: null, gift: null, sale: null, clockOff: 0, salePhase: 0, admin: false, pv: null, lots: null, lotsErr: null, bids: null, hist: null, histErr: null, err: null, busy: false, msg: '',
             mode: savedMode(), filter: savedFilter(), seen: null, loadedAt: 0,
-            mkTab: saved('mk-tab', ['market', 'sell', 'deals'], 'market'),
+            mkTab: saved('mk-tab', ['market', 'deals'], 'market'),
             mkSortRar: saved('mk-sort-rar', ['desc', 'asc'], ''), mkSortPrice: saved('mk-sort-price', ['desc', 'asc'], ''), mkPop: null,
             mkSeries: saved('mk-series', ['all', '1'], 'all') === 'all' ? 'all' : 1,
-            dealsTab: 'sell', sellDup: false };
+            dealsTab: 'sell' };
   // выбор, запомненный на этом телефоне (если нет или чужое значение — по умолчанию)
   function saved(key, allowed, def) { try { var v = localStorage.getItem(key); return allowed.indexOf(v) >= 0 ? v : def; } catch (e) { return def; } }
   function savedMode() { try { return localStorage.getItem('coll-mode') === 'market' ? 'market' : 'coll'; } catch (e) { return 'coll'; } }
@@ -113,8 +113,8 @@
   function pvSale(week) {
     var day = 864e5, now = Date.now();
     if (!week) K.pv.sale = null;
-    else if (week === 1) K.pv.sale = { series_id: SERIES, price: 600, moves_at: new Date(now + 7 * day - 1000).toISOString(), ends_at: new Date(now + 14 * day - 1000).toISOString() };
-    else K.pv.sale = { series_id: SERIES, price: 600, moves_at: new Date(now - 1000).toISOString(), ends_at: new Date(now + 7 * day - 1000).toISOString() };
+    else if (week === 1) K.pv.sale = { series_id: SERIES, price: 500, moves_at: new Date(now + 7 * day - 1000).toISOString(), ends_at: new Date(now + 14 * day - 1000).toISOString() };
+    else K.pv.sale = { series_id: SERIES, price: 500, moves_at: new Date(now - 1000).toISOString(), ends_at: new Date(now + 7 * day - 1000).toISOString() };
   }
   function pvBuy() {
     var pc = packCard(), id = -(++K.pv.seq);
@@ -158,10 +158,13 @@
       })))
     ]);
   }
-  // Ссылка внизу Коллекции — только у админа
-  function pvLink() {
-    if (!K.admin || K.pv || !packCard()) return null;
-    return el('button', { type: 'button', class: 'link kpv-link', text: 'Проверить паки (видно только тебе)', onclick: function () { pvStart(3); } });
+  // Вход в проверку — со страницы «Админ» в Профиле (Collection.preview): включится, когда Коллекция загрузится
+  function pvLink() { return null; }
+  function pvMaybe() {
+    if (!K.pvWant || !K.catalog) return;
+    K.pvWant = false;
+    if (K.admin && !K.pv && packCard()) pvStart(3);
+    else if (A) A.toast('Проверка паков недоступна: нет пака в серии или нет прав');
   }
 
   async function load() {
@@ -184,6 +187,7 @@
     K.sale = one(res[7]) || null;
     if (K.sale && K.sale.now_at) K.clockOff = Date.parse(K.sale.now_at) - Date.now();   // часы телефона могут спешить
     if (K.mode === 'market' && K.mkTab === 'deals' && K.hist) refreshHist();   // история — только когда её смотрят
+    pvMaybe();
   }
 
   /* ---------- «Новая»: какие копии уже видели (помнит этот телефон) ---------- */
@@ -316,7 +320,7 @@
     } catch (e) { /* старый браузер — просто начнётся заново, как раньше */ }
   }
 
-  // Блок открытия: серия, рубашка с подсветкой, «1 случайная карточка», кнопка с ценой, сколько осталось, шансы.
+  // Блок открытия: серия, рубашка с подсветкой, кнопка с ценой, сколько осталось, шансы.
   function heroCard() {
     var d = deckView() || {};
     var price = d.price;
@@ -337,7 +341,7 @@
     return el('section', { class: 'card ko' }, [
       el('h2', { class: 'ko-title', text: 'Серия «' + (d.series_name || 'Начало') + '»' }),
       el('div', { class: 'ko-pack' + (price ? '' : ' empty'), 'aria-hidden': 'true' }, [window.Cards.back('md')]),
-      el('p', { class: 'ko-sub', text: price ? '1 случайная карточка' : 'Все карточки серии уже открыты' }),
+      price ? null : el('p', { class: 'ko-sub', text: 'Все карточки серии уже открыты' }),
       btn,
       el('p', { class: 'ko-meta', text: 'Осталось в колоде: ' + (d.deck_left || 0) + ' из ' + (d.deck_total || 0) }),
       price ? el('button', { type: 'button', class: 'link ko-odds', text: 'Что может выпасть', onclick: openOdds }) : null,
@@ -430,7 +434,7 @@
     root.querySelectorAll('[data-ends]').forEach(function (n) { n.textContent = leftText(Date.parse(n.getAttribute('data-ends')) - now); });
   }
   function canBuy(sale) { return K.pv || cents(bal()) >= sale.price * 100; }   // в проверке монеты не тратятся
-  // Первая неделя: на месте колоды — пак, «Купить за 600», «Осталось 13 д 22:15:08», «Что может выпасть»
+  // Первая неделя: на месте колоды — пак, «Купить за 500», «Осталось 13 д 22:15:08», «Что может выпасть»
   function buyCard(sale) {
     var btn = el('button', { type: 'button', class: 'btn primary ko-open' });
     setText(btn, 'Купить за ' + sale.price + ' 🪙');   // не хватает монет — та же цена, кнопка неактивна
@@ -447,7 +451,7 @@
       msg
     ]);
   }
-  // Вторая неделя: полоса над блоком коллекции — маленький пак, «ещё 6 д 03:12:44», «Купить · 600»
+  // Вторая неделя: полоса над блоком коллекции — маленький пак, «ещё 6 д 03:12:44», «Купить · 500»
   function saleStrip(sale) {
     var btn = el('button', { type: 'button', class: 'btn primary kps-buy' });
     setText(btn, 'Купить · ' + sale.price + ' 🪙');
@@ -519,7 +523,7 @@
       var n = of.reduce(function (t, c) { return t + c.copies; }, 0);
       return el('div', { class: 'kx-row' }, [
         el('span', { class: 'kd-dot r-' + r, 'aria-hidden': 'true' }),
-        el('span', { class: 'kx-info' }, [el('span', { class: 'kx-name', text: R(r).name }), el('span', { class: 'kx-cards', text: of.map(function (c) { return c.name; }).join(', ') })]),
+        el('span', { class: 'kx-info' }, [el('span', { class: 'kx-name', text: R(r).name })]),
         el('span', { class: 'kx-left', text: n + ' из ' + total }),
         el('span', { class: 'kx-pct', text: pct(n, total) })
       ]);
@@ -557,16 +561,16 @@
     sheet.appendChild(el('h2', { class: 'kb-title', text: 'Что может выпасть' }));
     sheet.appendChild(el('div', { class: 'kx-list' }, window.Cards.ORDER.map(function (r) {
       var n = d['left_' + r] || 0;
-      var names = (K.catalog || []).filter(function (c) { return c.rarity === r; }).map(function (c) { return c.name; }).join(', ');
       return el('div', { class: 'kx-row' + (n ? '' : ' off') }, [
         el('span', { class: 'kd-dot r-' + r, 'aria-hidden': 'true' }),
-        el('span', { class: 'kx-info' }, [el('span', { class: 'kx-name', text: R(r).name }), el('span', { class: 'kx-cards', text: names })]),
+        el('span', { class: 'kx-info' }, [el('span', { class: 'kx-name', text: R(r).name })]),
         el('span', { class: 'kx-left', text: n ? 'осталось ' + n : 'нет' }),
         el('span', { class: 'kx-pct', text: n ? pct(n, total) : '—' })
       ]);
     })));
-    sheet.appendChild(el('p', { class: 'kb-note', text: 'Карточка выпадает случайно из тех, что ещё остались в колоде: чем больше копий осталось, тем выше шанс. '
-      + 'Цена открытия — по самой редкой карточке в колоде: золотая 300, фиолетовая 250, синяя 200, зелёная 150, только серые 100.' }));
+    sheet.appendChild(el('p', { class: 'kb-note', text: 'Карточка выпадает случайно из тех, что ещё лежат в колоде: чем больше копий редкости осталось, тем выше шанс. '
+      + 'Цена открытия зависит от самой редкой карточки, которая ещё есть в колоде: пока осталась хоть одна Легендарная — 300 монет, '
+      + 'если Легендарных нет, но есть Эпические — 250, дальше Редкие — 200, Необычные — 150, а когда остались только Обычные — 100.' }));
   }
 
   // Витрина: 3 полки, компактно, ниже альбома. Карточку ставят из панели карточки («На витрину») или перетаскиванием.
@@ -1196,7 +1200,8 @@
   }
 
   /* ---------- лавка: вкладка ---------- */
-  var MK_TABS = [['market', 'Рынок'], ['sell', 'Продать'], ['deals', 'Мои сделки']];
+  // Продать — из Коллекции (карточка или пак → «Продать в Лавке»), отдельной вкладки нет
+  var MK_TABS = [['market', 'Рынок'], ['deals', 'Мои сделки']];
   function marketView() {
     if (K.pv) return [el('p', { class: 'kc-note mk-empty', text: 'В режиме проверки Лавка выключена — в ней настоящие монеты. Выйди из проверки, чтобы торговать.' })];
     if (!K.lots) {
@@ -1204,14 +1209,14 @@
       return [el('p', { class: 'muted', text: 'Загружаю лавку…' })];
     }
     var nDeals = myLots().length + myBids().length;
-    var tabs = el('div', { class: 'segment three mk-tabs', role: 'group', 'aria-label': 'Разделы лавки' }, MK_TABS.map(function (x) {
+    var tabs = el('div', { class: 'segment mk-tabs', role: 'group', 'aria-label': 'Разделы лавки' }, MK_TABS.map(function (x) {
       var badge = x[0] === 'deals' && nDeals;
       return el('button', {
         type: 'button', 'aria-pressed': String(K.mkTab === x[0]), 'aria-label': badge ? 'Мои сделки, активных: ' + nDeals : null,
         onclick: function () { setMkTab(x[0]); }
       }, [x[1], badge ? el('span', { class: 'seg-badge', 'aria-hidden': 'true', text: String(nDeals) }) : null]);
     }));
-    var body = K.mkTab === 'sell' ? sellView() : K.mkTab === 'deals' ? dealsView() : catalogView();
+    var body = K.mkTab === 'deals' ? dealsView() : catalogView();
     return [tabs].concat(body);
   }
   function setMkTab(t) {
@@ -1559,44 +1564,6 @@
     }
   }
 
-  /* ---------- «Продать»: свои карточки ---------- */
-  function sellView() {
-    var cards = K.catalog.slice().sort(byRarity).filter(function (c) {
-      var n = myCopies(c.card_id).length;
-      return K.sellDup ? n > 1 : n > 0;
-    });
-    var toggle = el('div', { class: 'ka-filters', role: 'group', 'aria-label': 'Какие показать' }, [['all', 'Все мои'], ['dup', 'Только повторы']].map(function (f) {
-      return el('button', { type: 'button', class: 'ka-filter', 'aria-pressed': String((f[0] === 'dup') === !!K.sellDup), text: f[1], onclick: function () {
-        K.sellDup = f[0] === 'dup'; draw();
-      } });
-    }));
-    var body;
-    if (!cards.length) {
-      body = el('p', { class: 'kc-note mk-empty', text: K.sellDup ? 'Повторов пока нет.' : 'В коллекции пока нет карточек. Открой первую во вкладке «Коллекция».' });
-    } else {
-      body = el('div', { class: 'coll-grid mk-pick-grid' }, cards.map(function (c) {
-        var free = freeCopies(c.card_id), n = myCopies(c.card_id).length, bb = bestBid(c.card_id);
-        var p = el('span', { class: 'kt-pic r-' + c.rarity }, [window.Cards.art(c.code)]);
-        if (n > 1) p.appendChild(el('span', { class: 'kt-count', text: '×' + n }));
-        if (!free.length) p.appendChild(el('span', { class: 'kt-tag', text: 'на витрине' }));
-        else if (bb) { var t = el('span', { class: 'kt-tag mk-bidtag' }); setText(t, money(bb.price) + ' 🪙'); p.appendChild(t); }
-        return el('button', {
-          type: 'button', class: 'kt r-' + c.rarity + (free.length ? '' : ' kt-away'),
-          'aria-label': c.name + (n > 1 ? ', копий: ' + n : '') + (free.length ? '' : ', на витрине') + (bb ? ', есть заявка за ' + money(bb.price) : ''),
-          onclick: function () {
-            if (!free.length) { A.toast('Эта карточка на витрине. Сначала убери её оттуда в коллекции.'); return; }
-            openSell(c.card_id, free[0], closeOverlay);
-          }
-        }, [p, el('span', { class: 'kt-name', text: c.name })]);
-      }));
-    }
-    return [el('section', { class: 'sect mk-sellv' }, [
-      toggle,
-      el('p', { class: 'mk-sum', text: 'Нажми на карточку — выбери номер и цену. Цена на карточке — лучшая заявка: продашь сразу.' }),
-      body
-    ])];
-  }
-
   /* ---------- «Мои сделки»: продаю, покупаю, история ---------- */
   var DEAL_TABS = [['sell', 'Продаю'], ['buy', 'Покупаю'], ['hist', 'История']];
   function dealsView() {
@@ -1621,7 +1588,7 @@
       else body = K.hist.length ? el('div', { class: 'mk-list' }, K.hist.map(histRow)) : el('p', { class: 'kc-note mk-empty', text: 'Сделок пока не было.' });
     } else {
       body = lots.length ? el('div', { class: 'mk-list' }, lots.map(lotRow))
-        : el('p', { class: 'kc-note mk-empty', text: 'Ничего не продаёшь. Выставить — во вкладке «Продать».' });
+        : el('p', { class: 'kc-note mk-empty', text: 'Ничего не продаёшь. Выставить: Коллекция → карточка → «Продать в Лавке».' });
     }
     return [el('section', { class: 'sect mk-deals' }, [head, seg, body])];
   }
@@ -2202,6 +2169,8 @@
   window.Collection = {
     view: function () { A = window.AppAPI; return view(); },
     enter: enter, leave: leave, showFriend: showFriend, setMode: setMode, profileShelf: profileShelf,
+    // со страницы «Админ»: открыть Коллекцию в режиме проверки паков (ничего настоящего не тратится)
+    preview: function () { K.pvWant = true; if (K.catalog) { A = window.AppAPI; pvMaybe(); } },
     _state: function () { return K; }
   };
 })();

@@ -25,6 +25,16 @@ async function openMarket(p) {
   if ((await p.locator('.coll-switch button', { hasText: 'Лавка' }).getAttribute('aria-pressed')) !== 'true') await p.locator('.coll-switch button', { hasText: 'Лавка' }).click();
   await p.waitForSelector('.mk-tabs');
 }
+// Продать — из Коллекции (вкладки «Продать» в Лавке больше нет): альбом → карточка → «Продать в Лавке»
+async function sellOpen(p, name) {
+  await p.locator('.bn-item', { hasText: 'Профиль' }).click();
+  await p.locator('.bn-item', { hasText: 'Коллекция' }).click();
+  await p.waitForSelector('.coll-switch');
+  if ((await p.locator('.coll-switch button', { hasText: 'Коллекция' }).getAttribute('aria-pressed')) !== 'true') await p.locator('.coll-switch button', { hasText: 'Коллекция' }).click();
+  await p.locator('button.ka-tile', { hasText: name }).first().click();
+  await p.getByRole('button', { name: 'Продать в Лавке' }).click();
+  await p.waitForSelector('.kb-sheet .mk-form');
+}
 async function tab(p, name) { await p.locator('.mk-tabs button', { hasText: name }).click(); await B.sleep(200); }
 async function twice(p, loc) { const h = await loc.elementHandle(); await h.click(); await B.sleep(150); await h.click(); }
 
@@ -73,12 +83,10 @@ async function twice(p, loc) { const h = await loc.elementHandle(); await h.clic
   await B.sleep(1200);
   ok('заявка создана, монеты отложены (−100)', q(`select count(*) from public.card_bids where buyer_id = '${F}' and status = 'active' and price = 100`) === '1' && coins(F) === f0 - 100);
 
-  // 3. продавец: «Продать» → Ракета → «Продать сразу за 100»
-  await openMarket(pa); await tab(pa, 'Продать');
-  await shot(pa, 'mb_sell_grid');
-  ok('«Продать»: на Ракете видна заявка 100', (await pa.locator('.mk-pick-grid .kt', { hasText: 'Ракета' }).textContent()).includes('100'));
-  await pa.locator('.mk-pick-grid .kt', { hasText: 'Ракета' }).click();
-  await pa.waitForSelector('.kb-sheet .mk-form');
+  // 3. продавец: Коллекция → Ракета → «Продать в Лавке» → «Продать сразу за 100»
+  await openMarket(pa);
+  ok('в Лавке нет вкладки «Продать»: только «Рынок» и «Мои сделки»', (await pa.locator('.mk-tabs button').allInnerTexts()).map(t => t.replace(/\d+/g, '').trim()).join('/') === 'Рынок/Мои сделки');
+  await sellOpen(pa, 'Ракета');
   await shot(pa, 'mb_sell_sheet');
   const now = pa.locator('.kc-actions .btn', { hasText: 'Продать сразу за 100' });
   ok('панель продажи: «Лучшая заявка 100», кнопка «Продать сразу за 100 · получишь 90»', (await pa.locator('.mk-tiles').textContent()).includes('100') && /получишь 90/.test(await now.textContent()));
@@ -89,18 +97,17 @@ async function twice(p, loc) { const h = await loc.elementHandle(); await h.clic
     && q(`select status from public.card_bids where buyer_id = '${F}' order by id desc limit 1`) === 'filled');
 
   // 4. продавец выставляет №2 за 150 и №3 за 120
-  await tab(pa, 'Продать');
-  await pa.locator('.mk-pick-grid .kt', { hasText: 'Ракета' }).click();
+  await sellOpen(pa, 'Ракета');
   await pa.waitForSelector('#mk-p');
   await pa.locator('#mk-p').fill('150');
   await pa.locator('.kc-actions .btn.primary').click();
   await B.sleep(1200);
-  await pa.locator('.mk-pick-grid .kt', { hasText: 'Ракета' }).click();
+  await sellOpen(pa, 'Ракета');
   await pa.waitForSelector('#mk-p');
   await pa.locator('#mk-p').fill('120');
   await pa.locator('.kc-actions .btn.primary').click();
   await B.sleep(1200);
-  await tab(pa, 'Рынок');
+  await openMarket(pa); await tab(pa, 'Рынок');
   const sellerTile = await pa.locator('.mk-tl', { hasText: 'Ракета' }).textContent();
   await pa.locator('.mk-tl', { hasText: 'Ракета' }).click();
   await pa.waitForSelector('.mk-offers');

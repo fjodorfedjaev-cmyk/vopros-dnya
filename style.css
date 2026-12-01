@@ -976,8 +976,10 @@ html.sector-on #zz-board { pointer-events: none; opacity: 0.35; transition: opac
 .set-l { max-width: 100%; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* окошко выбора поверх профиля: открывается под кнопками, ничего не сдвигает */
 .set-wrap { position: relative; }
-/* кнопки остаются над затемнением: можно сразу переключиться на другой выбор или закрыть тем же нажатием */
-.set-wrap .set-row { position: relative; z-index: 46; }
+/* кнопки остаются над затемнением, пока окошко открыто: можно сразу переключиться на другой выбор или закрыть тем же нажатием.
+   Когда закрыто — обычный слой, иначе при прокрутке кнопки наезжали на нижнее меню и шапку. */
+.set-wrap .set-row { position: relative; }
+.set-wrap.open .set-row { z-index: 46; }
 .set-back { position: fixed; inset: 0; z-index: 44; background: rgba(0, 0, 0, 0.35); }
 .set-back[hidden], .set-pop[hidden] { display: none; }
 .set-pop {
@@ -2771,3 +2773,9 @@ body.pf-lock { overflow: hidden; }
 .rt-lvl { font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; }
 .rt-xp { font: 600 14px var(--font-mono); text-align: right; }
 .rt-gap { text-align: center; color: var(--muted); }
+
+/* Страница «Админ» (только админу): кнопка в Профиле со счётчиком «ждут проверки», карточки входов */
+.adm-link { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.adm-link .seg-badge[hidden] { display: none; }
+#adm-sug .segment { margin: 4px 0 10px; }
+.adm-card { margin-top: 12px; }

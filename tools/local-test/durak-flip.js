@@ -10,7 +10,7 @@ const setTurn = (room, seat, pile) => q(`update public.durak_rooms set turn_seat
   const A = await B.phone(browser, admin, errors, { tag: 'админ' });
   await B.openDurak(A);
   await A.getByRole('button', { name: 'Новая комната' }).click();
-  await A.locator('.dk-test-chip').click();
+  await B.testMode(A);
   await A.getByRole('button', { name: 'Открыть тестовую комнату' }).click();
   await A.waitForSelector('.duel-lobby');
   await A.getByRole('button', { name: 'Добавить бота' }).click(); await B.sleep(400);

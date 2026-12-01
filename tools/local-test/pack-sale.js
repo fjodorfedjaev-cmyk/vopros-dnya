@@ -1,9 +1,9 @@
-// Сценарий «Покупка паков» (23.11): две недели после конца серии пак можно купить за 600.
-// Первая неделя — на месте колоды («Пак «Начало»», «Купить за 600», «Осталось 13 д …», таймер идёт, «Что может выпасть»);
+// Сценарий «Покупка паков» (23.11): две недели после конца серии пак можно купить за 500 (app_settings.pack_price, 01.12; было 600).
+// Первая неделя — на месте колоды («Пак «Начало»», «Купить за 500», «Осталось 13 д …», таймер идёт, «Что может выпасть»);
 // подарок — сначала; покупка без ограничения; первый пак — страница едет к плитке. Неделя сменилась прямо на экране —
 // покупка переезжает полосой над блоком коллекции («ещё …»), в блоке — «Скоро новая коллекция»; через 14 дней покупки нет.
 // Мало монет — кнопка неактивна. Режим проверки: «1-я неделя / 2-я неделя / конец», покупка без монет и без базы.
-// База: как для packs.js (pk) плюс 03_pack_sale.sql. Запуск: DB=pk node pack-sale.js
+// База: как для packs.js (pk) плюс 03_pack_sale.sql и 04_pack_price.sql. Запуск: DB=pk node pack-sale.js
 const { execFileSync } = require('child_process');
 const B = require('./browser');
 const shot = B.shooter(__dirname + '/shots');
@@ -28,7 +28,7 @@ async function toColl(p) {
 
 (async () => {
   q(`insert into public.points_ledger (user_id, amount, reason, ref) select id, 5000, 'game', 'test:sale' from public.profiles where id <> '${poor}'`);
-  q(`insert into public.points_ledger (user_id, amount, reason, ref) values ('${poor}', -500, 'game', 'test:poor')`);   // 1000 − 500 = 500 < 600
+  q(`insert into public.points_ledger (user_id, amount, reason, ref) values ('${poor}', -600, 'game', 'test:poor')`);   // 1000 − 600 = 400 < 500
   for (let i = 0; i < 2; i++) as(admin, `select copy_id from public.cards_open(1, public.cards_price(1))`);
   q(`update public.card_copies set state = 'owned', owner_id = '${dump}', obtained_at = now()
       where state = 'deck' and id <> (select id from public.card_copies where state = 'deck' order by id limit 1)`);
@@ -45,8 +45,8 @@ async function toColl(p) {
   await B.sleep(300);
   await shot(p, 'ps_week1');
   const t1 = (await p.locator('.ko-buy .ko-left').textContent()).trim();
-  ok('после «Забрать» — покупка на месте колоды: «Пак «Начало»», «Купить за 600», «Осталось 13 д …» — ' + t1,
-    (await p.locator('.ko-buy .ko-title').textContent()).includes('Пак «Начало»') && /Купить за 600/.test(await p.locator('.ko-buy .ko-open').textContent())
+  ok('после «Забрать» — покупка на месте колоды: «Пак «Начало»», «Купить за 500», «Осталось 13 д …» — ' + t1,
+    (await p.locator('.ko-buy .ko-title').textContent()).includes('Пак «Начало»') && /Купить за 500/.test(await p.locator('.ko-buy .ko-open').textContent())
     && /^13 д \d\d:\d\d:\d\d$/.test(t1));
   await B.sleep(1500);
   ok('таймер идёт', (await p.locator('.ko-buy .ko-left').textContent()).trim() !== t1);
@@ -57,7 +57,7 @@ async function toColl(p) {
   const c0 = coins(admin), n0 = packs(admin);
   await p.locator('.ko-buy .ko-open').click();
   await B.sleep(1500);
-  ok('купил: −600, паков +1, на плитке «×' + (n0 + 1) + '»', coins(admin) === c0 - 600 && packs(admin) === n0 + 1
+  ok('купил: −500, паков +1, на плитке «×' + (n0 + 1) + '»', coins(admin) === c0 - 500 && packs(admin) === n0 + 1
     && (await p.locator('.ka-tile.r-pack .ka-badge').textContent()).trim() === '×' + (n0 + 1));
   await p.evaluate(() => window.scrollTo(0, 0)); await B.sleep(200);
   await p.locator('.ko-buy .ko-open').click(); await B.sleep(1200);
@@ -75,7 +75,7 @@ async function toColl(p) {
   // мало монет — кнопка неактивна
   const pp = await B.phone(browser, poor, errors, { tag: 'без монет' });
   await toColl(pp);
-  ok('500 монет: «Купить за 600» неактивна', await pp.locator('.ko-buy .ko-open').isDisabled());
+  ok('400 монет: «Купить за 500» неактивна', await pp.locator('.ko-buy .ko-open').isDisabled());
 
   // неделя сменяется прямо на экране: до переезда 3 секунды
   q(`update public.card_series set closed_at = now() - interval '7 days' + interval '4 seconds' where id = 1`);
@@ -100,8 +100,8 @@ async function toColl(p) {
   // режим проверки: недели переключаются, покупка без монет и без базы
   const before = q(`select (select count(*) from public.card_copies) || '/' || (select coalesce(sum(amount), 0) from public.points_ledger) || '/' || (select count(*) from public.card_events)`);
   await p.reload(); await p.waitForSelector('.bn-item'); await toColl(p);
-  await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await B.sleep(200);
-  await p.locator('.kpv-link').click(); await B.sleep(400);
+  await p.locator('.bn-item', { hasText: 'Профиль' }).click(); await p.locator('.adm-link').click();   // вход — страница «Админ»
+  await p.getByRole('button', { name: 'Открыть проверку паков' }).click(); await p.waitForSelector('section.kpv', { timeout: 8000 }); await B.sleep(400);
   await p.locator('.kpv-chip', { hasText: '0' }).first().click(); await B.sleep(300);
   ok('проверка, подарок 0: покупка 1-й недели', await p.locator('.ko-buy').count() === 1);
   await p.locator('.ko-buy .ko-open').click(); await B.sleep(1300);

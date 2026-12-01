@@ -19,10 +19,12 @@ const aname = q(`select display_name from public.profiles where id = '${A}'`);
   const browser = await B.launch(), errors = [];
   const p = await B.phone(browser, A, errors, { tag: 'админ' });
 
-  // 1. Профиль → Участники → имя друга
+  // 1. Профиль: таблицы «Участники» больше нет (рейтинг — в «Друзьях»); мини-профиль друга — через то же person(), что у имён на сайте
   await p.locator('.bn-item', { hasText: 'Профиль' }).click();
-  await p.waitForSelector('table.board .person');
-  await p.locator('table.board .person', { hasText: fname }).click();
+  await p.waitForSelector('.me-cards');
+  ok('в Профиле нет таблицы «Участники»', !(await p.locator('table.board').count()) && !/Участники/.test(await p.locator('#app').innerText()));
+  const openPerson = (uid) => p.evaluate((u) => { const b = window.AppAPI.person(u, [document.createTextNode('·')]); document.querySelector('#app').appendChild(b); b.click(); }, uid);
+  await openPerson(F);
   await p.waitForSelector('.pf .pf-shelves', { timeout: 6000 });
   await B.sleep(400);
   await p.screenshot({ path: __dirname + '/shots/pf_friend.png' });
@@ -46,7 +48,7 @@ const aname = q(`select display_name from public.profiles where id = '${A}'`);
   ok('окно закрывается нажатием мимо', !(await p.locator('.pf').count()));
 
   // 2. свой профиль
-  await p.locator('table.board .person', { hasText: aname }).click();
+  await openPerson(A);
   await p.waitForSelector('.pf .pf-shelves');
   await p.screenshot({ path: __dirname + '/shots/pf_me.png' });
   ok('свой профиль: «это ты», есть «Изменить профиль»', await p.locator('.pf-me').count() === 1 && await p.getByRole('button', { name: 'Изменить профиль' }).count() === 1);

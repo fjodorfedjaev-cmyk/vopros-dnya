@@ -71,7 +71,7 @@ const outside = (p) => p.mouse.click(195, 18);   // шапка страницы 
   await outside(p); await B.sleep(300);
   ok('«Новая комната» закрылась нажатием мимо', formOpen && !(await p.locator('.duel-form').count()));
   await p.getByRole('button', { name: 'Новая комната' }).click(); await B.sleep(200);
-  await p.locator('.dk-test-chip').click();
+  await B.testMode(p); await p.locator('.dk-test-chip').click();
   ok('нажатия внутри формы её не закрывают', (await p.locator('.duel-form').count()) > 0);
   await p.locator('.dk-rules summary').click(); await B.sleep(300);
   ok('«Правила» открылись, а «Новая комната» осталась (кнопки и разделы её не закрывают)', (await p.locator('.duel-form').count()) > 0 && (await p.locator('.dk-rules[open]').count()) > 0);

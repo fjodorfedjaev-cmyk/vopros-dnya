@@ -19,7 +19,7 @@ const ok = (cond, text) => { console.log((cond ? '✓ ' : '✗ ') + text); if (!
 
 async function openBotTable(A, bots) {
   await A.getByRole('button', { name: 'Новый стол' }).click();
-  await A.locator('.dk-test-chip').click();
+  await B.testMode(A);
   await A.getByRole('button', { name: 'Открыть стол с ботами' }).click();
   await A.waitForSelector('.pk-table');
   for (let i = 0; i < bots; i++) { await A.getByRole('button', { name: '+ бот' }).click(); await B.sleep(600); }
