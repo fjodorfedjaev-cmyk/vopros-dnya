@@ -1,4 +1,4 @@
--- МОДЕРАЦИЯ: самоотменяющийся тест (база Supabase, после 01_moderation.sql). В конце намеренно падает — всё откатывается.
+-- МОДЕРАЦИЯ: самоотменяющийся тест (база Supabase, после 01_moderation.sql; дуэли на время теста включает сам). В конце намеренно падает — всё откатывается.
 -- Участники: A, B (будут заблокированы друг с другом), C (третий), D (будет ограничен), M — модератор (первый из moderators).
 do $test$
 declare
@@ -7,6 +7,9 @@ declare
   aa bigint; ab bigint; ac bigint; cb bigint; duel bigint; room bigint; b0 numeric;
   today date := public.today_tallinn();
 begin
+  -- Дуэли с 01.12.2026 выключены (duels_enabled = 'false'). Проверки блокировок и ограничений для дуэлей остаются:
+  -- внутри теста дуэли включаются (всё откатится вместе с тестом).
+  update public.app_settings set value = 'true' where key = 'duels_enabled';
   select m.user_id into um from public.moderators m limit 1;
   insert into public.profiles (id, display_name, color) values (um, 'Модератор', '#12806F') on conflict (id) do nothing;
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
