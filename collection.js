@@ -2170,7 +2170,7 @@
     view: function () { A = window.AppAPI; return view(); },
     enter: enter, leave: leave, showFriend: showFriend, setMode: setMode, profileShelf: profileShelf,
     // со страницы «Админ»: открыть Коллекцию в режиме проверки паков (ничего настоящего не тратится)
-    preview: function () { K.pvWant = true; if (K.catalog) { A = window.AppAPI; pvMaybe(); } },
+    preview: function () { K.pvWant = true; },   // решится после свежей загрузки (enter → load → pvMaybe): там же узнаём, админ ли
     _state: function () { return K; }
   };
 })();

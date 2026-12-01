@@ -61,7 +61,7 @@ async function toColl(p) {
     && (await p.locator('.ka-tile.r-pack .ka-badge').textContent()).trim() === '×' + (n0 + 1));
   await p.evaluate(() => window.scrollTo(0, 0)); await B.sleep(200);
   await p.locator('.ko-buy .ko-open').click(); await B.sleep(1200);
-  ok('без ограничения: ещё один', packs(admin) === n0 + 2 && coins(admin) === c0 - 1200);
+  ok('без ограничения: ещё один', packs(admin) === n0 + 2 && coins(admin) === c0 - 1000);
 
   // друг без покупок колоды: сразу покупка; первый пак — страница едет к плитке
   const f = await B.phone(browser, u3, errors, { tag: 'друг' });

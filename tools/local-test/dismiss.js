@@ -62,7 +62,7 @@ const outside = (p) => p.mouse.click(195, 18);   // шапка страницы 
     await duelBtn.click(); await B.sleep(200);
     await p.getByRole('button', { name: 'Закрыть' }).click(); await B.sleep(300);
     ok('кнопка «Закрыть» у дуэли закрывает', !(await p.locator('#duel-sect .duel-form').count()));
-  } else ok('раздел дуэлей найден', false);
+  } else ok('в Секторе нет дуэлей (выключены с 01.12) — «Новой дуэли» нет', !(await p.locator('#duel-sect').count()));
 
   // 4. «Дурак»: «Новая комната» и предупреждение «Выйти»
   await B.openDurak(p);
@@ -71,7 +71,7 @@ const outside = (p) => p.mouse.click(195, 18);   // шапка страницы 
   await outside(p); await B.sleep(300);
   ok('«Новая комната» закрылась нажатием мимо', formOpen && !(await p.locator('.duel-form').count()));
   await p.getByRole('button', { name: 'Новая комната' }).click(); await B.sleep(200);
-  await B.testMode(p); await p.locator('.dk-test-chip').click();
+  await B.testMode(p); await p.locator('.dk-test-chip').click(); await p.locator('.dk-test-chip').click();   // выкл. и снова вкл. — нажатия внутри формы
   ok('нажатия внутри формы её не закрывают', (await p.locator('.duel-form').count()) > 0);
   await p.locator('.dk-rules summary').click(); await B.sleep(300);
   ok('«Правила» открылись, а «Новая комната» осталась (кнопки и разделы её не закрывают)', (await p.locator('.duel-form').count()) > 0 && (await p.locator('.dk-rules[open]').count()) > 0);

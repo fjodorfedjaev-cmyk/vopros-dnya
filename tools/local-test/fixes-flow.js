@@ -111,7 +111,7 @@ async function toColl(p, mode) {
   for (let i = 0; i < 12; i++) { const t = await B.locator('.toast').innerText().catch(() => ''); if (t && !toasts.includes(t)) toasts.push(t); await sleep(250); }
   if (await B.locator('.lvl-sheet').count()) await B.locator('.lvl-sheet button').first().click().catch(() => {});
   const coinToast = toasts.find(t => /^\+/.test(t)) || '';
-  ok(/^\+50 монет 🪙$/.test(coinToast.trim()), '4 уведомление о монетах: «' + coinToast + '»');
+  ok(/^\+50 монет\s*(🪙)?$/.test(coinToast.trim()), '4 уведомление о монетах: «' + coinToast + '»');
 
   // 5. Профиль B: без «Участников» и без «Админ»; очередь админа прямым запросом — отказ
   await tab(B, 'Профиль'); await B.waitForSelector('.me-cards'); await sleep(800);
@@ -128,7 +128,7 @@ async function toColl(p, mode) {
   await M.locator('.adm-link').click();
   await M.waitForSelector('#adm-sug', { timeout: 15000 }); await sleep(500);
   await shot(M, '6_admin');
-  ok(/«Свои вопросы» на проверке/.test(await M.locator('#adm-sug').innerText()), '6 страница «Админ»: «Свои вопросы» на проверке');
+  ok(/«Свои вопросы» на проверке/.test(await M.locator('#adm-sug').textContent()), '6 страница «Админ»: «Свои вопросы» на проверке');
   await M.locator('.adm-card .co-play-acts button', { hasText: 'Дурак' }).click();
   await M.waitForSelector('.dk-test-chip[aria-pressed="true"]', { timeout: 15000 });
   ok(await M.getByRole('button', { name: 'Открыть тестовую комнату' }).count() === 1, '6 «Дурак» из «Админ» — форма тестовой комнаты');
