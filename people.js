@@ -74,6 +74,10 @@
       setText(st, FIRE + ' ' + streak + ' ' + plural(streak, 'день', 'дня', 'дней') + ' подряд');
       line.appendChild(st);
     }
+    if (d && d.level) {
+      if (line.childNodes.length) line.appendChild(el('span', { class: 'pf-dot', 'aria-hidden': 'true', text: '·' }));
+      line.appendChild(el('span', { class: 'pf-level', text: 'Уровень ' + d.level }));
+    }
     var kids = [
       el('button', { type: 'button', class: 'pf-close kc-close', 'aria-label': 'Закрыть', text: '×', onclick: close }),
       el('div', { class: 'pf-head' }, [

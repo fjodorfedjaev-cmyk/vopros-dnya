@@ -1331,6 +1331,59 @@
   function applyPoints(mine) {
     if (mine && !mine.error) S.points = firstRow(mine.data) || null;
     updatePointsChip();
+    checkLevel();
+  }
+
+  /* ----- Опыт и уровень (всё считает база: my_xp, xp_level_seen) ----- */
+  // После каждого обновления баланса — тихо узнаём опыт; новый уровень — окно «Уровень N! +X монет».
+  var LV = { busy: false, at: 0, shown: 0 };
+  function checkLevel(force) {
+    if (S.stage !== 'app' || LV.busy || (!force && Date.now() - LV.at < 2500)) return;
+    LV.busy = true; LV.at = Date.now();
+    sb.rpc('my_xp').then(function (r) {
+      LV.busy = false;
+      if (r.error || !r.data) return;
+      S.xp = r.data;
+      var card = document.getElementById('xp-card');
+      if (card) card.replaceWith(xpCard());
+      var n = r.data.new_levels;
+      if (n && n.to > LV.shown) { LV.shown = n.to; showLevelUp(n); }
+    }, function () { LV.busy = false; });
+  }
+  function showLevelUp(n) {
+    if (document.querySelector('.lvl-sheet')) return;
+    var ov = el('div', { class: 'kc-overlay pf-overlay md-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Новый уровень' });
+    var sheet = el('div', { class: 'pf md-sheet lvl-sheet' });
+    function close() {
+      ov.remove(); if (!document.querySelector('.kc-overlay')) document.body.classList.remove('pf-lock');
+      sb.rpc('xp_level_seen').then(function () { loadPoints(); });
+    }
+    ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
+    var coins = el('p', { class: 'lvl-coins' });
+    setText(coins, '+' + fmt(n.coins) + ' 🪙');
+    sheet.append(
+      el('div', { class: 'lvl-badge', 'aria-hidden': 'true', text: String(n.to) }),
+      el('h2', { class: 'lvl-title', text: 'Уровень ' + n.to + '!' }),
+      coins,
+      n.to - n.from > 1 ? el('p', { class: 'muted', text: 'За уровни ' + (n.from + 1) + '–' + n.to }) : null,
+      el('div', { class: 'kc-actions' }, [el('button', { type: 'button', class: 'btn primary', text: 'Отлично', onclick: close })])
+    );
+    ov.appendChild(sheet); document.body.appendChild(ov); document.body.classList.add('pf-lock');
+  }
+  // Профиль: уровень, шкала до следующего, опыт всего и за неделю.
+  function xpCard() {
+    var x = S.xp;
+    if (!x) { checkLevel(true); return el('div', { class: 'card xp-card', id: 'xp-card' }, [el('p', { class: 'muted', text: 'Загружаю опыт…' })]); }
+    var xp = Math.floor(Number(x.xp) || 0), lo = Number(x.floor) || 0, hi = Number(x.next) || 100;
+    var have = Math.max(0, Math.floor(Number(x.xp) - lo)), need = Math.max(1, Math.round(hi - lo));
+    var pct = Math.max(0, Math.min(100, have / need * 100));
+    return el('div', { class: 'card xp-card', id: 'xp-card' }, [
+      el('div', { class: 'xp-head' }, [el('span', { class: 'lvl-badge small', text: String(x.level) }),
+        el('div', { class: 'xp-titles' }, [el('b', { text: 'Уровень ' + x.level }), el('span', { class: 'muted', text: 'Опыт: ' + xp.toLocaleString('ru-RU') + ' · за неделю ' + Math.floor(Number(x.week_xp) || 0).toLocaleString('ru-RU') })])]),
+      el('div', { class: 'xp-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(need), 'aria-valuenow': String(have), 'aria-label': 'До уровня ' + (x.level + 1) },
+        [el('span', { style: 'width:' + pct.toFixed(1) + '%' })]),
+      el('p', { class: 'muted xp-next', text: have.toLocaleString('ru-RU') + ' / ' + need.toLocaleString('ru-RU') + ' до уровня ' + (x.level + 1) + ' · награда ' + x.next_reward + ' монет' })
+    ]);
   }
   async function loadPoints() {
     applyPoints(await sb.rpc('my_points'));
@@ -3721,7 +3774,7 @@
       }, 'По умолчанию видят'),
       ex.tag ? el('p', { class: 'muted', text: 'Мой номер: ' + (S.profile.display_name || '') + '#' + ex.tag }) : null
     ]) : null;
-    return [stats[0]].concat(modBits).concat(shelf)
+    return [stats[0], xpCard()].concat(modBits).concat(shelf)
       .concat([el('h2', { class: 'sect-title', text: 'Настройки профиля' }), form, visCard, pushCard()].filter(Boolean))
       .concat(window.Moderation ? [window.Moderation.blocksCard()] : [])
       .concat(inst ? [inst] : [])
@@ -3775,7 +3828,7 @@
     stopGame(); S.board = { week: null, all: null };
     S.kd = { question: blankGame(), fill: blankGame(), poll: blankGame() }; S.pollX = null; S.kind = 'question'; S.archiveKind = 'question'; S.sug = blankSug();
     S.members = []; S.stats = []; S.group = null; S.coins = {};
-    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false; S.mod = {}; S.extra = {}; S.people = {}; S.ansVis = null; S.joinInfo = null;
+    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false; S.mod = {}; S.extra = {}; S.people = {}; S.ansVis = null; S.joinInfo = null; S.xp = null; LV.shown = 0;
     render();
   }
 

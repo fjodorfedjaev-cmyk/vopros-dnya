@@ -16,6 +16,8 @@ begin
   delete from public.reactions where answer_id in (select id from public.answers where user_id = any(ids) and day = d);
   delete from public.comments where answer_id in (select id from public.answers where user_id = any(ids) and day = d);
   delete from public.answers where user_id = any(ids) and day = d;
+  -- сегодняшние монеты за задания — иначе повторный ответ (правильно) не даёт ни монет, ни опыта (для xp-flow.js)
+  delete from public.points_ledger where user_id = any(ids) and day = d and reason in ('question', 'fill', 'poll');
   update public.profiles set visibility_chosen = true, answer_visibility = 'all' where id = any(ids);
   insert into public.friendships (user_a, user_b) select least(ids[1], x), greatest(ids[1], x) from unnest(array[ids[2], ids[3], ids[4]]) x;
 end $$;

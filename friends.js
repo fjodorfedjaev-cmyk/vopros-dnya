@@ -154,9 +154,52 @@
     return [box];
   }
 
-  // Пустое место под будущий рейтинг (обновление «Опыт и рейтинг»: только «среди друзей» и «в компании», общей таблицы нет).
-  function ratingSoon(title) {
-    return el('div', { class: 'card fr-soon' }, [el('h3', { class: 'md-sub', text: title }), el('span', { class: 'fr-soon-tag', text: 'Скоро' })]);
+  // Рейтинг по опыту: только «среди друзей» и «в компании» (общей таблицы нет). Всё считает база: xp_rating(круг, период).
+  function ratingPeriod(scope) { try { return localStorage.getItem('rt-' + scope) === 'all' ? 'all' : 'week'; } catch (e) { return 'week'; } }
+  function ratingCard(scope) {
+    var box = el('div', { class: 'card stack rt-card' });
+    var period = ratingPeriod(scope), seq = 0;
+    var title = scope === 'friends' ? 'Рейтинг среди друзей' : 'Рейтинг компании';
+    function row(r) {
+      return el('div', { class: 'rt-row' + (r.me ? ' me' : '') }, [
+        el('span', { class: 'rt-place', text: String(r.rank) }),
+        A.person(r.user_id, [A.avatar(r.name, r.color, true, r.avatar), el('span', { class: 'fr-name', text: (r.name || 'Без имени') + (r.me ? ' (ты)' : '') })], { cls: 'fr-who', label: 'Профиль: ' + (r.name || '') }),
+        el('span', { class: 'rt-lvl', text: 'ур. ' + r.level }),
+        el('span', { class: 'rt-xp', text: Number(r.xp || 0).toLocaleString('ru-RU') })
+      ]);
+    }
+    function draw(data, err) {
+      var seg = el('div', { class: 'segment rt-seg', role: 'group', 'aria-label': 'Период' }, [['week', 'За неделю'], ['all', 'За всё время']].map(function (p) {
+        return el('button', { type: 'button', 'aria-pressed': String(period === p[0]), text: p[1], onclick: function () {
+          if (period === p[0]) return; period = p[0]; try { localStorage.setItem('rt-' + scope, period); } catch (e) { /* ничего */ } load();
+        } });
+      }));
+      var kids = [el('h3', { class: 'md-sub', text: title }), seg];
+      if (err) kids.push(err);
+      else if (!data) kids.push(el('p', { class: 'muted', text: 'Загружаю…' }));
+      else {
+        var items = data.items || [];
+        var mine = items.filter(function (r) { return r.me; })[0];
+        var top = items.slice(0, 20);
+        var list = el('div', { class: 'rt-list' }, top.map(row));
+        if (mine && mine.rank > 20) list.append(el('div', { class: 'rt-gap', text: '…' }), row(mine));
+        kids.push(el('div', { class: 'rt-head' }, [el('span', { text: '№' }), el('span', { text: 'Участник' }), el('span', { text: 'Уровень' }), el('span', { text: 'Опыт' })]), list);
+        if (items.length <= 1) kids.push(el('p', { class: 'muted', text: scope === 'friends' ? 'Добавь друзей — и соревнуйтесь по опыту.' : 'Позови друзей в компанию — и соревнуйтесь по опыту.' }));
+        kids.push(el('p', { class: 'muted small', text: period === 'week' ? 'Неделя считается с понедельника. Опыт — за ответы, игры Соло, карточки и Лавку.' : 'Опыт за всё время. Опыт не тратится — только растёт.' }));
+      }
+      box.replaceChildren.apply(box, kids);
+    }
+    async function load() {
+      var my = ++seq;
+      draw(null);
+      try { var d = await rpc('xp_rating', { p_scope: scope, p_period: period }); if (my === seq) draw(d); }
+      catch (e) { if (my !== seq) return; var m = el('p', { class: 'msg' }); A.showError(m, e); draw(null, m); }
+    }
+    load();
+    return box;
+  }
+  function ratingNoCompany() {
+    return el('div', { class: 'card fr-soon' }, [el('h3', { class: 'md-sub', text: 'Рейтинг компании' }), el('span', { class: 'muted', text: 'Появится, когда будешь в компании' })]);
   }
 
   function friendsView() {
@@ -189,7 +232,7 @@
       [el('b', { text: 'Тебя зовут в компанию' }), el('span', { class: 'muted', text: 'Посмотреть приглашение →' })]) : null;
     function reload() { fill(lists); }
     fill(lists);
-    return [coNote, mine, inv, search, lists, invitesCard(), ratingSoon('Рейтинг среди друзей')].filter(Boolean);
+    return [coNote, mine, inv, search, lists, invitesCard(), ratingCard('friends')].filter(Boolean);
   }
 
   async function fill(lists) {
@@ -309,7 +352,7 @@
       el('p', { class: 'muted', text: 'Ссылку даёт владелец компании. Ещё он может позвать тебя из списка друзей — приглашение появится здесь.' }),
       el('div', { class: 'row fr-search-row' }, [link, el('button', { type: 'submit', class: 'btn', text: 'Открыть' })]), jmsg
     ]));
-    kids.push(ratingSoon('Рейтинг компании'));
+    kids.push(ratingNoCompany());
     return kids;
   }
 
@@ -374,7 +417,7 @@
       ])
     ]));
 
-    kids.push(ratingSoon('Рейтинг компании'));
+    kids.push(ratingCard('company'));
 
     // Ответы участников, видимые мне
     var ansBox = el('div', { class: 'card stack co-answers' }, [el('h3', { class: 'md-sub', text: 'Ответы участников' }), el('p', { class: 'muted', text: 'Загружаю…' })]);
