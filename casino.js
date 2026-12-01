@@ -38,6 +38,7 @@
 
   function errText(e) {
     var m = String((e && (e.message || e.details)) || e || '');
+    if (/casino_off/.test(m)) return 'Казино сейчас выключено.';
     if (/not_enough/.test(m)) return 'Не хватает монет на такую ставку.';
     if (/bad_bet/.test(m)) return 'Ставка — от 0,01 монеты, не больше двух знаков после запятой.';
     if (/active_round/.test(m)) return 'У тебя уже идёт раунд — продолжим его.';

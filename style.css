@@ -2731,3 +2731,11 @@ body.pf-lock { overflow: hidden; }
 .lead.need-inv { color: var(--accent); }
 .md-inv-row { gap: 4px; }
 .md-inv-row p { margin: 0; }
+
+/* ===== «Настольные игры» (board.js): пока страница «Скоро» ===== */
+.board-soon { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 28px 20px; }
+.board-soon p { margin: 0; max-width: 300px; }
+.board-pieces { display: flex; gap: 14px; font-size: 34px; color: var(--accent); opacity: 0.85; }
+.board-title { font: 600 22px/1.2 var(--font-display); margin: 0; }
+/* Пять разделов «Игр» на узком телефоне: «Настольные» должно влезать */
+.game-switch button { font-size: 12px; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; }

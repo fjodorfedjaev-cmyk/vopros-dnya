@@ -104,7 +104,7 @@
     points: null,            // мои баллы: { balance, today, game_today }
     boardPeriod: 'week',
     gameState: null,         // start | play | over, пока открыта вкладка «Игра»
-    gameMode: (function () { try { var m = localStorage.getItem('game-mode'); return m === 'farm' || m === 'zigzag' || m === 'durak' || m === 'poker' || m === 'bluff' || m === 'casino' ? m : 'sector'; } catch (e) { return 'sector'; } })(), // sector | zigzag | durak | poker | bluff | farm — что открыто во вкладке «Игра»
+    gameMode: (function () { try { var m = localStorage.getItem('game-mode'); if (m === 'farm') m = 'board'; return m === 'board' || m === 'zigzag' || m === 'durak' || m === 'poker' || m === 'bluff' || m === 'casino' ? m : 'sector'; } catch (e) { return 'sector'; } })(), // sector | zigzag | durak | poker | bluff | board | casino — что открыто во вкладке «Игры» (Ферма спрятана, её «farm» → «Настольные»)
     zz: null, zzBox: null,   // игра «Зигзаг», пока она на экране
     zzBoard: { week: null, all: null }, // рейтинг «Зигзага»
     zzBoardPeriod: 'week',
@@ -283,6 +283,7 @@
     else if (m.indexOf('search_format') >= 0) text = 'Нужен номер: «Имя#123456» или «#123456».';
     else if (m.indexOf('bad_visibility') >= 0) text = 'Такую видимость выбрать нельзя.';
     else if (m.indexOf('no_company') >= 0) text = 'Ты не в компании — «Компания» выбрать нельзя.';
+    else if (m.indexOf('casino_off') >= 0) text = 'Казино сейчас выключено.';
     else if (m.indexOf('invite_required') >= 0) text = 'Нужно приглашение: личная ссылка от участника.';
     else if (m.indexOf('invite_not_found') >= 0) text = 'Приглашение не работает: ссылку поменяли или она с ошибкой. Попроси новую.';
     else if (m.indexOf('invite_self') >= 0) text = 'Себя пригласить нельзя.';
@@ -1977,7 +1978,7 @@
   function navTarget(key) { return key === 'today' ? (S.lastDay || 'today') : key; }
   function titleFor(view) {
     if (view === 'archive') return S.archiveKind === 'fill' ? 'Прошлые фразы' : 'Прошлые вопросы';
-    if (view === 'game' && S.gameMode === 'farm') return 'Ферма';
+    if (view === 'game' && S.gameMode === 'board') return 'Настольные игры';
     if (view === 'game' && S.gameMode === 'casino') return 'Казино';
     if (view === 'game' && S.gameMode === 'zigzag') return 'Зигзаг';
     if (view === 'game' && S.gameMode === 'durak') return 'Дурак';
@@ -2023,7 +2024,7 @@
   async function go(view) {
     closePicker();
     // старые ссылки на «Казино» — теперь это режим во вкладке «Игры»
-    if (view === 'casino') { S.gameMode = 'casino'; try { localStorage.setItem('game-mode', 'casino'); } catch (e) { /* ничего */ } view = 'game'; }
+    if (view === 'casino') { S.gameMode = casinoOn() ? 'casino' : 'sector'; try { localStorage.setItem('game-mode', S.gameMode); } catch (e) { /* ничего */ } view = 'game'; }
     if (view !== 'profile' && S.profileOpen) closeSetPop(); // ушёл из профиля — окошко выбора закрывается
     S.view = view;
     if (isDayView(view)) {
@@ -2063,7 +2064,8 @@
     }
     if (view === 'game') {
       render();
-      if (S.gameMode === 'farm') { if (window.Farm) window.Farm.enter(); }
+      if (S.gameMode === 'casino' && !casinoOn()) S.gameMode = 'sector';
+      if (S.gameMode === 'board') { if (window.Board) window.Board.enter(); }
       else if (S.gameMode === 'sector') { loadBoard().then(function () { if (S.view === 'game') fillBoard(); }); if (window.Duels) window.Duels.enter(); }
       else if (S.gameMode === 'durak') { if (window.Durak) window.Durak.enter(); }
       else if (S.gameMode === 'poker') { if (window.Poker) window.Poker.enter(); }
@@ -2877,12 +2879,17 @@
     };
   }
 
-  // Во вкладке «Игра» четыре раздела: «Сектор», «Зигзаг», «Карты» и «Ферма». Выбор запоминается на этом телефоне.
+  // Во вкладке «Игры» разделы: «Сектор», «Зигзаг», «Карты», «Настольные» (board.js, пока «Скоро») и «Казино».
+  // «Казино» можно выключить целиком: app_settings.casino_enabled (сайт узнаёт из my_profile_extra → flags.casino).
+  // «Ферма» спрятана (данные целы, farm.js не подключён). Выбор раздела запоминается на этом телефоне.
   // «Карты» открывает окошко с карточными играми: «Китайский дурак», «Покер» и «Верю — не верю».
+  function casinoOn() { return !(S.extra && S.extra.flags && S.extra.flags.casino === false); }
   var CARD_GAMES = [['durak', 'Китайский дурак', '♣︎'], ['poker', 'Покер', '♠︎'], ['bluff', 'Верю — не верю', '♥︎']];
   function isCardGame(m) { return m === 'durak' || m === 'poker' || m === 'bluff'; }
   function gameSwitch() {
-    var seg = el('div', { class: 'segment day-switch game-switch', role: 'group', 'aria-label': 'Какая игра' }, [['sector', 'Сектор'], ['zigzag', 'Зигзаг'], ['cards', 'Карты'], ['casino', 'Казино'], ['farm', 'Ферма', 'демо']].map(function (x) {
+    var items = [['sector', 'Сектор'], ['zigzag', 'Зигзаг'], ['cards', 'Карты'], ['board', 'Настольные'], ['casino', 'Казино']]
+      .filter(function (x) { return x[0] !== 'casino' || casinoOn(); });
+    var seg = el('div', { class: 'segment day-switch game-switch', role: 'group', 'aria-label': 'Какая игра', style: 'grid-template-columns: repeat(' + items.length + ', auto)' }, items.map(function (x) {
       var cards = x[0] === 'cards';
       return el('button', {
         type: 'button', 'aria-pressed': String(cards ? isCardGame(S.gameMode) : S.gameMode === x[0]),
@@ -2915,7 +2922,7 @@
     if (mode !== 'sector') stopGame();
     if (mode !== 'zigzag') stopZigzag();
     render();
-    if (mode === 'farm') { if (window.Farm) window.Farm.enter(); }
+    if (mode === 'board') { if (window.Board) window.Board.enter(); }
     else if (mode === 'sector') { loadBoard().then(function () { if (S.view === 'game' && S.gameMode === 'sector') fillBoard(); }); if (window.Duels) window.Duels.enter(); }
     else if (mode === 'zigzag') loadZzBoard().then(zzBoardLoaded);
     else if (mode === 'durak') { if (window.Durak) window.Durak.enter(); }
@@ -2999,6 +3006,12 @@
   }
 
   function viewGame() {
+    if (S.gameMode === 'casino' && !casinoOn()) S.gameMode = 'sector';
+    if (S.gameMode === 'board') {
+      if (S.game) stopGame();
+      stopZigzag();
+      return [gameSwitch()].concat(window.Board ? window.Board.view() : [el('p', { class: 'empty', text: 'Раздел не загрузился. Обнови страницу.' })]);
+    }
     if (S.gameMode === 'casino') {
       if (S.game) stopGame();
       stopZigzag();
