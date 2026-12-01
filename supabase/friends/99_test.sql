@@ -13,9 +13,9 @@ begin
   select '00000000-0000-0000-0000-000000000000', x, 'authenticated', 'authenticated', 'fr-' || left(x::text, 8) || '@test.invalid', 'x', now(), now(), now(), '{}', '{}'
     from unnest(array[n1, nn2, n3]) x;
   insert into public.profiles (id, display_name, color) select x, 'Новый ' || left(x::text, 4), '#12806F' from unnest(array[n1, nn2, n3]) x;
-  -- «старый» ответ L1 за вчера (так выглядят все ответы до обновления)
+  -- «старый» ответ L1 за давний день (у живого участника за вчера ответ уже может быть) (так выглядят все ответы до обновления)
   set local session_replication_role = replica;
-  insert into public.answers (user_id, day, kind, body, visibility) values (l1, today - 1, 'question', 'Старый ответ L1', 'legacy') returning id into la;
+  insert into public.answers (user_id, day, kind, body, visibility) values (l1, date '2000-01-01', 'question', 'Старый ответ L1', 'legacy') returning id into la;
   set local session_replication_role = origin;
 
   -- 1. Номер есть у всех, новый профиль получает номер сам
@@ -29,7 +29,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', n1, 'role', 'authenticated')::text, true);
   select count(*) into n2 from public.answers where id = la;
   perform set_config('role', 'postgres', true);
-  v := public.feed_answers(today - 1, 'question', 50, null);
+  v := public.feed_answers(date '2000-01-01', 'question', 50, null);
   res := res || case when n = 1 and n2 = 0 and not exists (select 1 from jsonb_array_elements(v->'items') x where (x->>'id')::bigint = la)
     then E'ok   2 старый ответ видит старый участник; новый — нет (таблица и лента)\n' else E'FAIL 2 ' || n || '/' || n2 || E'\n' end;
 
