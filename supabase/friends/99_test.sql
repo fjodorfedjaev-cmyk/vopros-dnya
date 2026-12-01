@@ -95,10 +95,12 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', n3, 'role', 'authenticated')::text, true);
   v := public.feed_answers(today, 'question', 1, null);
   t := (v->'items'->0->>'user_id');
-  v := public.feed_answers(today, 'question', 1, v->'next');
-  t := t || '/' || (v->'items'->0->>'user_id') || '/' || coalesce(v->>'next', 'конец');
-  res := res || case when t = n1::text || '/' || nn2::text || '/конец'
-    then E'ok   7 лента: сначала друг, потом остальные; вторая страница по курсору, дальше — конец\n' else E'FAIL 7 ' || t || E'\n' end;
+  -- дальше по курсору (на базе могут быть и другие сегодняшние ответы «для всех»): N2 есть, друг N1 не повторяется
+  v := public.feed_answers(today, 'question', 50, v->'next');
+  t := t || '/' || (select count(*) from jsonb_array_elements(v->'items') x where x->>'user_id' = nn2::text)::text
+         || '/' || (select count(*) from jsonb_array_elements(v->'items') x where x->>'user_id' = n1::text)::text;
+  res := res || case when t = n1::text || '/1/0'
+    then E'ok   7 лента: сначала друг, потом остальные; следующая страница по курсору без повторов\n' else E'FAIL 7 ' || t || E'\n' end;
 
   -- 8. Профили: список всех не получить; новый видит себя, друзей и заявки; старые видят старых
   perform set_config('request.jwt.claims', json_build_object('sub', nn2, 'role', 'authenticated')::text, true);

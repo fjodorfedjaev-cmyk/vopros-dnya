@@ -2701,7 +2701,7 @@ body.pf-lock { overflow: hidden; }
 .co-name { font: 600 22px/1.2 var(--font-display); margin: 0; overflow-wrap: anywhere; }
 .co-owner-acts, .co-link-acts, .co-play-acts { gap: 8px; flex-wrap: wrap; }
 .co-link { display: block; font: 13px var(--font-mono); background: var(--soft); border-radius: 8px; padding: 8px 10px;
-  overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+  overflow-wrap: anywhere; }
 .co-owner { margin-left: 6px; font-size: 12px; color: var(--accent); border: 1px solid var(--accent); border-radius: 6px; padding: 0 5px; }
 .co-inv-head { justify-content: space-between; align-items: center; }
 .co-inv .fr-name { white-space: normal; }
@@ -2715,3 +2715,19 @@ body.pf-lock { overflow: hidden; }
 .co-warn { border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; background: rgba(242, 120, 44, 0.08); }
 .co-warn p { margin: 4px 0 0; }
 .co-report { align-self: center; margin-top: 4px; }
+
+/* ===== Приглашения: подарок новичку, мои приглашения, вкладка модератора ===== */
+.md-tabs { grid-template-columns: repeat(3, 1fr); }
+.gift-card { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--accent); background: rgba(242, 120, 44, 0.07); }
+.gift-card p { margin: 0; }
+.gift-card.done { align-items: flex-start; }
+.gift-steps { display: flex; gap: 6px; }
+.gift-step { width: 34px; height: 8px; border-radius: 4px; background: var(--soft); border: 1px solid var(--line); }
+.gift-step.on { background: var(--accent); border-color: var(--accent); }
+.inv-card .co-link { margin: 0; }
+.inv-st { font-size: 13px; color: var(--muted); }
+.inv-st.ok { color: var(--accent); }
+.need-inv-title { font: 600 20px/1.25 var(--font-display); margin: 4px 0 0; }
+.lead.need-inv { color: var(--accent); }
+.md-inv-row { gap: 4px; }
+.md-inv-row p { margin: 0; }

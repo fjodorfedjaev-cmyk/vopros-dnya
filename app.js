@@ -28,14 +28,28 @@
       error: h.get('error_code') || q.get('error_code') || h.get('error') || q.get('error')
     };
   })();
-  // Ссылка «вступить в компанию» (?company=код): запоминаем до входа/регистрации, открываем после.
+  // Ссылки-приглашения: личная (?invite=код) и компании (?company=код). Запоминаем до входа/регистрации, открываем после.
+  // При регистрации код уходит и на сервер (данные аккаунта), поэтому почту можно подтвердить в другом браузере.
   (function () {
-    var c = null;
-    try { c = new URLSearchParams(location.search).get('company'); } catch (e) { return; }
-    if (!c || !/^[0-9a-f]{16}$/.test(c)) return;
-    try { localStorage.setItem('pending-company', c); } catch (e) { /* ничего */ }
-    try { var u = new URL(location.href); u.searchParams.delete('company'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { /* ничего */ }
+    var q, c, i;
+    try { q = new URLSearchParams(location.search); c = q.get('company'); i = q.get('invite'); } catch (e) { return; }
+    var ok = false;
+    if (c && /^[0-9a-f]{16}$/.test(c)) { try { localStorage.setItem('pending-company', c); localStorage.removeItem('pending-invite'); } catch (e) { /* ничего */ } ok = true; }
+    else if (i && /^[0-9a-f]{12}$/.test(i)) { try { localStorage.setItem('pending-invite', i); localStorage.removeItem('pending-company'); } catch (e) { /* ничего */ } ok = true; }
+    if (!c && !i) return;
+    try { var u = new URL(location.href); u.searchParams.delete('company'); u.searchParams.delete('invite'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { /* ничего */ }
+    return ok;
   })();
+  function pendingInvite() {
+    var r = { invite: null, company: null };
+    try { r.invite = localStorage.getItem('pending-invite'); r.company = localStorage.getItem('pending-company'); } catch (e) { /* ничего */ }
+    return r;
+  }
+  function openPendingInvite() {
+    var c = null;
+    try { c = localStorage.getItem('pending-invite'); localStorage.removeItem('pending-invite'); } catch (e) { return; }
+    if (c && window.Friends && window.Friends.openInvite) window.Friends.openInvite(c);
+  }
   function openPendingCompany() {
     var c = null;
     try { c = localStorage.getItem('pending-company'); localStorage.removeItem('pending-company'); } catch (e) { return; }
@@ -269,6 +283,12 @@
     else if (m.indexOf('search_format') >= 0) text = 'Нужен номер: «Имя#123456» или «#123456».';
     else if (m.indexOf('bad_visibility') >= 0) text = 'Такую видимость выбрать нельзя.';
     else if (m.indexOf('no_company') >= 0) text = 'Ты не в компании — «Компания» выбрать нельзя.';
+    else if (m.indexOf('invite_required') >= 0) text = 'Нужно приглашение: личная ссылка от участника.';
+    else if (m.indexOf('invite_not_found') >= 0) text = 'Приглашение не работает: ссылку поменяли или она с ошибкой. Попроси новую.';
+    else if (m.indexOf('invite_self') >= 0) text = 'Себя пригласить нельзя.';
+    else if (m.indexOf('invite_change_limit') >= 0) text = 'Новую ссылку можно сделать раз в сутки.';
+    else if (m.indexOf('email_disposable') >= 0 || m.indexOf('временная почта') >= 0) text = 'Временная почта не подходит. Зарегистрируйся с обычной почтой.';
+    else if (m.indexOf('already_joined') >= 0) text = 'Профиль уже создан. Обнови страницу.';
     else if (m.indexOf('company_name') >= 0) text = 'Название — от 2 до 40 символов.';
     else if (m.indexOf('already_in_company') >= 0) text = 'Ты уже в компании. Чтобы вступить в другую, сначала выйди из своей.';
     else if (m.indexOf('already_member') >= 0) text = 'Этот человек уже в компании.';
@@ -1132,6 +1152,7 @@
       S.stage = 'app'; S.view = 'today'; S.kind = 'question'; render();
       openTabFromLink();
       openPendingCompany();
+      openPendingInvite();
       maybeShowInstallHint();
       refreshPushState(true).then(maybeShowPushHint);
       refreshSugBadge();
@@ -1526,6 +1547,22 @@
     return email;
   }
 
+  // Регистрация без ссылки: только по приглашению. Вход для тех, у кого уже есть аккаунт, — как раньше.
+  function screenNeedInvite() {
+    return shell([el('div', { class: 'card narrow stack' }, [
+      el('h1', { text: APP }),
+      el('div', { class: 'segment', role: 'group', 'aria-label': 'Вход или регистрация' }, [
+        el('button', { type: 'button', text: 'Вход', 'aria-pressed': 'false', onclick: function () { S.authMode = 'login'; render(); } }),
+        el('button', { type: 'button', text: 'Регистрация', 'aria-pressed': 'true' })
+      ]),
+      el('h2', { class: 'need-inv-title', text: 'Нужно приглашение от участника' }),
+      el('p', { text: 'Зарегистрироваться можно только по личной ссылке. Попроси друга, который уже здесь: «Друзья» → «Пригласить друга» — и открой ссылку из сообщения.' }),
+      el('p', { class: 'muted', text: 'Уже есть аккаунт? Нажми «Вход».' }),
+      el('button', { type: 'button', class: 'link quiet', text: 'У меня есть общий код', onclick: function () { S.codeSignup = true; render(); } }),
+      legalLinks()
+    ])]);
+  }
+
   function goCheck(kind, email) { S.check = { kind: kind, email: email }; S.authMode = 'check'; render(); }
 
   function screenAuth() {
@@ -1535,6 +1572,9 @@
     if (m === 'newpass') return screenNewPassword();
     if (m === 'forgot') return screenForgot();
     var isReg = m === 'register';
+    var pend = pendingInvite();
+    var hasInv = !!(pend.invite || pend.company);
+    if (isReg && !hasInv && !S.codeSignup) return screenNeedInvite();
     var email = emailField();
     var pass = el('input', { type: 'password', id: 'password', autocomplete: isReg ? 'new-password' : 'current-password', required: true, minlength: isReg ? 8 : null });
     var agree = isReg ? el('input', { type: 'checkbox', id: 'agree', required: true }) : null;
@@ -1562,7 +1602,8 @@
           var r = isReg
             ? await sb.auth.signUp({ email: em, password: pass.value, options: {
                 emailRedirectTo: authLink('signup'), captchaToken: token,
-                data: { age_16: true, terms_version: TERMS_VERSION, terms_at: new Date().toISOString() } } })
+                data: Object.assign({ age_16: true, terms_version: TERMS_VERSION, terms_at: new Date().toISOString() },
+                  pend.invite ? { invite: pend.invite } : pend.company ? { company: pend.company } : {}) } })
             : await sb.auth.signInWithPassword({ email: em, password: pass.value, options: { captchaToken: token } });
           if (r.error) throw r.error;
           if (!r.data.session) {
@@ -1613,7 +1654,9 @@
       ]),
       msg,
       extra,
-      isReg ? el('p', { class: 'muted', text: 'После регистрации придёт письмо для подтверждения почты, потом понадобится код приглашения от друга.' }) : null,
+      isReg ? el('p', { class: 'muted', text: hasInv
+        ? 'Тебя пригласили. После регистрации придёт письмо — подтверди почту (можно и на другом устройстве), и ты сразу окажешься у друга.'
+        : 'После регистрации придёт письмо для подтверждения почты, потом понадобится общий код.' }) : null,
       legalLinks()
     ]);
     return shell([form]);
@@ -1866,21 +1909,42 @@
   function screenJoin() {
     var color = PALETTE[0];
     var zodiac = null;
+    var pend = pendingInvite();
+    var info = S.joinInfo;
+    if (!info) {
+      sb.rpc('invite_signup_info', { p_invite: pend.invite, p_company: pend.company }).then(function (r) {
+        S.joinInfo = r.error ? { failed: true } : (r.data || {}); if (S.stage === 'join') render();
+      });
+      return shell([el('div', { class: 'card narrow' }, [el('p', { class: 'muted', text: 'Проверяю приглашение…' })])]);
+    }
     var name = el('input', { type: 'text', id: 'name', maxlength: 40, autocomplete: 'nickname', autocapitalize: 'words', required: true });
-    var code = el('input', { type: 'text', id: 'code', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', required: true });
+    var code = el('input', { type: 'text', id: 'code', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+    var showCode = !info.has_invite;
     var msg = el('p', { class: 'msg', role: 'status' });
-    var btn = el('button', { type: 'submit', class: 'btn primary', text: 'Войти в компанию' });
+    var btn = el('button', { type: 'submit', class: 'btn primary', text: 'Готово' });
+    var lead = info.has_invite
+      ? (info.via === 'company' ? 'Приглашение в компанию «' + (info.company_name || '') + '»' + (info.inviter_name ? ' от ' + info.inviter_name : '') + '. Осталось выбрать имя.'
+         : 'Приглашение от ' + (info.inviter_name || 'участника') + '. Осталось выбрать имя — и вы сразу станете друзьями (заявка уйдёт сама).')
+      : info.had_code ? 'Приглашение не работает: ссылку поменяли или она с ошибкой. Попроси у друга новую ссылку и открой её здесь.'
+      : 'Нужно приглашение от участника: попроси у друга личную ссылку и открой её. Если у тебя есть общий код — введи его ниже.';
     var form = el('form', {
       class: 'card narrow',
       onsubmit: async function (ev) {
         ev.preventDefault();
         if (!zodiac) { showMsg(msg, 'err', 'Выбери свой знак зодиака.'); return; }
         btn.disabled = true;
-        showMsg(msg, '', 'Проверяю код…');
+        showMsg(msg, '', 'Создаю профиль…');
         try {
-          var r = await sb.rpc('join_with_code', { p_code: code.value, p_name: name.value, p_color: color, p_zodiac: zodiac });
+          var r = await sb.rpc('join_site', { p_name: name.value, p_color: color, p_zodiac: zodiac, p_invite: pend.invite, p_company: pend.company, p_code: code.value || null });
           if (r.error) throw r.error;
+          var res = r.data || {};
+          try {
+            localStorage.removeItem('pending-invite');
+            if (res.company_code) localStorage.setItem('pending-company', res.company_code); else localStorage.removeItem('pending-company');
+          } catch (e) { /* ничего */ }
+          S.joinInfo = null;
           await loadUserData();
+          if (res.via === 'link' && res.inviter_name) toast('Заявка в друзья отправлена: ' + res.inviter_name);
         } catch (e) {
           showError(msg, e);
           btn.disabled = false;
@@ -1888,11 +1952,11 @@
       }
     }, [
       el('h1', { text: 'Почти готово' }),
-      el('p', { class: 'lead', text: 'Введи код приглашения и имя, под которым тебя увидят друзья.' }),
+      el('p', { class: info.has_invite ? 'lead' : 'lead need-inv', text: lead }),
       el('div', { class: 'field' }, [el('label', { for: 'name', text: 'Имя' }), name]),
       el('div', { class: 'field' }, [el('span', { class: 'lbl', text: 'Цвет' }), swatchPicker(color, function (c) { color = c; })]),
       el('div', { class: 'field' }, [el('span', { class: 'lbl', text: 'Знак зодиака' }), zodiacPicker(null, function (zz) { zodiac = zz; })]),
-      el('div', { class: 'field' }, [el('label', { for: 'code', text: 'Код приглашения' }), code]),
+      showCode ? el('div', { class: 'field' }, [el('label', { for: 'code', text: 'Общий код (если есть)' }), code]) : null,
       el('div', { class: 'row' }, [
         btn,
         el('button', { type: 'button', class: 'link quiet', text: 'Выйти', onclick: signOut })
@@ -2139,7 +2203,33 @@
       text: S.kind === 'fill' ? 'Прошлые фразы →' : 'Прошлые вопросы →',
       onclick: function () { openArchive(S.kind); }
     })]);
-    return [daySwitch(), a, f, past];
+    return [daySwitch(), inviteGiftCard(), a, f, past].filter(Boolean);
+  }
+
+  // Подарок новичку, пришедшему по приглашению: ответ на вопрос дня в 2 разных дня → бесплатный пак.
+  function inviteGiftCard() {
+    var iv = S.extra && S.extra.invite;
+    if (!iv || S.kind !== 'question') return null;
+    var packs = iv.packs || 1, packWord = packs === 1 ? 'пак' : packs + ' ' + plural(packs, 'пак', 'пака', 'паков');
+    if (iv.rewarded) {
+      var at = iv.rewarded_at ? new Date(iv.rewarded_at).getTime() : 0;
+      if (Date.now() - at > 3 * 86400000) return null;
+      return el('div', { class: 'card gift-card done' }, [
+        el('b', { text: 'Подарок получен: ' + packWord + ' «Начало»' }),
+        el('p', { class: 'muted', text: 'Открой в Коллекции — это бесплатное открытие карточки.' }),
+        el('button', { type: 'button', class: 'btn', text: 'В Коллекцию', onclick: function () { go('cards'); } })
+      ]);
+    }
+    if (iv.checked) return null;
+    var left = Math.max(0, (iv.need || 2) - (iv.days || 0));
+    if (!left) return null;
+    return el('div', { class: 'card gift-card' }, [
+      el('b', { text: 'Подарок новичку — бесплатное открытие карточки' }),
+      el('p', { text: 'Ответь на вопрос дня ещё в ' + left + ' ' + plural(left, 'день', 'дня', 'дней') + ' и получи ' + packWord + ' «Начало».' }),
+      el('div', { class: 'gift-steps', 'aria-label': 'Дней с ответом: ' + (iv.days || 0) + ' из ' + (iv.need || 2) },
+        [0, 1].map(function (k) { return el('span', { class: 'gift-step' + (k < (iv.days || 0) ? ' on' : '') }); })),
+      iv.answered_today ? el('p', { class: 'muted', text: 'Сегодня уже засчитано — приходи завтра.' }) : null
+    ]);
   }
 
   // Переключатель «Вопрос / Слово / Выбор». Анимация едет в сторону выбранной кнопки.
@@ -2346,6 +2436,13 @@
           btn.classList.add('ok');
           S.draft = ''; S.editing = false;
           await Promise.all([loadDay(), new Promise(function (res) { setTimeout(res, reduceMotion ? 0 : 550); })]);
+          if (S.extra && S.extra.invite && !S.extra.invite.rewarded) {
+            var wasGift = S.extra.invite.rewarded;
+            await loadExtra();
+            if (!wasGift && S.extra.invite && S.extra.invite.rewarded) toast('Подарок: пак «Начало» — в Коллекции');
+            var oldGift = document.querySelector('.gift-card'), newGift = inviteGiftCard();
+            if (oldGift) { if (newGift) oldGift.replaceWith(newGift); else oldGift.remove(); }
+          }
           updateStreakChip();
           fillAnswer(sect);
           var card = sect.querySelector('.ans.mine');
@@ -3658,7 +3755,7 @@
     stopGame(); S.board = { week: null, all: null };
     S.kd = { question: blankGame(), fill: blankGame(), poll: blankGame() }; S.pollX = null; S.kind = 'question'; S.archiveKind = 'question'; S.sug = blankSug();
     S.members = []; S.stats = []; S.group = null; S.coins = {};
-    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false; S.mod = {}; S.extra = {}; S.people = {}; S.ansVis = null;
+    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false; S.mod = {}; S.extra = {}; S.people = {}; S.ansVis = null; S.joinInfo = null;
     render();
   }
 

@@ -48,21 +48,93 @@
     A.reloadDay();
   }
 
-  /* ----- приглашение на сайт: пока адрес сайта, потом — личная ссылка ----- */
-  function inviteUrl() {
-    // Этап «приглашения по ссылке»: здесь вернуть личную ссылку (например, A.inviteLink()).
-    var c = window.APP_CONFIG || {};
-    return c.SITE_URL || (location.origin + location.pathname);
-  }
+  /* ----- приглашение на сайт: личная ссылка ----- */
+  function siteBase() { return (A.siteUrl && A.siteUrl()) || (window.APP_CONFIG || {}).SITE_URL || (location.origin + location.pathname); }
+  function inviteLink(code) { var b = siteBase(); return b + (b.indexOf('?') >= 0 ? '&' : '?') + 'invite=' + code; }
   async function invite() {
     api();
-    var url = inviteUrl();
-    var text = 'Заходи в «Вопрос дня»: один вопрос в день, ответы друзей и игры.' + (A.extra().tag ? ' Мой номер: ' + tagOf(A.profileName(), A.extra().tag) + '.' : '');
+    var me;
+    try { me = await rpc('my_invite'); F.inv = me; } catch (e) { var m = el('p'); A.showError(m, e); A.toast(m.textContent || 'Не получилось'); return; }
+    var url = inviteLink(me.code);
+    var text = 'Заходи в «Вопрос дня»: один вопрос в день, ответы друзей и игры. Это моё личное приглашение:';
     try {
       if (navigator.share) { await navigator.share({ title: 'Вопрос дня', text: text, url: url }); return; }
     } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text + ' ' + url); A.toast('Приглашение скопировано'); }
-    catch (e) { A.toast('Адрес сайта: ' + url); }
+    catch (e) { A.toast(url); }
+  }
+
+  // «Мои приглашения»: ссылка, награда, приглашённые и их статус.
+  function invitesCard() {
+    var box = el('div', { class: 'card stack inv-card' }, [el('h3', { class: 'md-sub', text: 'Мои приглашения' }), el('p', { class: 'muted', text: 'Загружаю…' })]);
+    loadInvites(box);
+    return box;
+  }
+  async function loadInvites(box) {
+    var d;
+    try { d = await rpc('my_invite'); F.inv = d; } catch (e) { var m = el('p', { class: 'msg' }); A.showError(m, e); box.replaceChildren(el('h3', { class: 'md-sub', text: 'Мои приглашения' }), m); return; }
+    var msg = el('p', { class: 'msg', role: 'status' });
+    var kids = [el('h3', { class: 'md-sub', text: 'Мои приглашения' })];
+    kids.push(el('p', { class: 'muted', text: d.blocked
+      ? 'Награды за приглашения тебе отключены модератором. Приглашать друзей можно, как обычно.'
+      : 'За каждого приглашённого, который подтвердит почту и ответит на вопрос дня в 2 разных дня, — ' + d.reward_coins + ' монет. Ему — бесплатный пак.' }));
+    kids.push(el('code', { class: 'co-link', text: inviteLink(d.code) }));
+    var canChange = !d.next_change_at || new Date(d.next_change_at).getTime() <= Date.now();
+    kids.push(el('div', { class: 'row co-link-acts' }, [
+      el('button', { type: 'button', class: 'btn', text: 'Скопировать', onclick: function () { copyText(inviteLink(d.code), 'Ссылка скопирована'); } }),
+      el('button', { type: 'button', class: 'btn', text: 'Новая ссылка', disabled: !canChange, title: canChange ? '' : 'Раз в сутки', onclick: async function (ev) {
+        if (!window.confirm('Сделать новую ссылку? Старая перестанет работать (кто уже зарегистрировался — останется).')) return;
+        ev.currentTarget.disabled = true;
+        try { await rpc('invite_new_code'); A.toast('Новая ссылка готова'); loadInvites(box); } catch (e) { A.showError(msg, e); }
+      } })
+    ]));
+    if (!canChange) kids.push(el('p', { class: 'muted small', text: 'Новую ссылку можно сделать раз в сутки.' }));
+    if (d.pending) kids.push(el('p', { class: 'muted', text: 'Ещё ' + d.pending + ' — зарегистрировались по ссылке, ждём подтверждения почты.' }));
+    var items = d.items || [];
+    if (!items.length && !d.pending) kids.push(el('p', { class: 'muted', text: 'Пока никого. Нажми «Пригласить друга» и отправь ссылку.' }));
+    items.forEach(function (r) {
+      var st = r.deleted ? 'аккаунт удалён'
+        : r.result === 'rewarded' ? 'награда выдана · +' + (r.coins || 0)
+        : r.result === 'blocked' ? 'без награды (отключено модератором)'
+        : r.result === 'limit' ? 'без награды (лимит)'
+        : r.result ? 'без награды'
+        : 'ждём ответов · ' + Math.min(r.days || 0, 2) + ' из 2 дней';
+      kids.push(el('div', { class: 'fr-row' }, [who({ user_id: r.user_id, name: r.name, color: r.color, avatar: r.avatar, tag: r.tag }),
+        el('span', { class: 'inv-st' + (r.result === 'rewarded' ? ' ok' : ''), text: st })]));
+    });
+    kids.push(msg);
+    box.replaceChildren.apply(box, kids);
+  }
+
+  // Участник открыл чужую личную ссылку: «Добавить в друзья» (без награды).
+  async function openInvite(code) {
+    api();
+    var p;
+    try { p = await rpc('invite_preview', { p_code: code }); } catch (e) { var m = el('p'); A.showError(m, e); A.toast(m.textContent || 'Ссылка не работает'); return; }
+    if (p.me) { A.toast('Это твоя ссылка-приглашение — отправь её другу'); return; }
+    var ov = el('div', { class: 'kc-overlay pf-overlay md-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Приглашение' });
+    var sheet = el('div', { class: 'pf md-sheet' });
+    function close() { ov.remove(); if (!document.querySelector('.kc-overlay')) document.body.classList.remove('pf-lock'); }
+    ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
+    var msg = el('p', { class: 'msg', role: 'status' });
+    var acts = el('div', { class: 'kc-actions' });
+    if (p.state === 'friends') acts.append(el('p', { class: 'muted', text: 'Вы уже друзья.' }), el('button', { type: 'button', class: 'btn', text: 'Закрыть', onclick: close }));
+    else if (p.state === 'sent') acts.append(el('p', { class: 'muted', text: 'Заявка уже отправлена.' }), el('button', { type: 'button', class: 'btn', text: 'Закрыть', onclick: close }));
+    else {
+      var b = el('button', { type: 'button', class: 'btn primary', text: p.state === 'incoming' ? 'Принять заявку' : 'Добавить в друзья' });
+      b.onclick = async function () {
+        b.disabled = true;
+        try { await rpc(p.state === 'incoming' ? 'friend_accept' : 'friend_request', { p_user: p.user_id }); close(); A.toast(p.state === 'incoming' ? 'Вы друзья' : 'Заявка отправлена'); A.reloadDay(); }
+        catch (e) { A.showError(msg, e); b.disabled = false; }
+      };
+      acts.append(b, el('button', { type: 'button', class: 'btn', text: 'Отмена', onclick: close }));
+    }
+    var av = A.avatar(p.name, p.color, false, p.avatar); av.classList.add('pf-av');
+    sheet.append(el('button', { type: 'button', class: 'pf-close kc-close', 'aria-label': 'Закрыть', text: '×', onclick: close }),
+      el('div', { class: 'pf-head' }, [av, el('h2', { class: 'pf-name', text: p.name || 'Участник' })]),
+      el('p', { class: 'muted', text: 'Приглашает тебя в друзья. У тебя уже есть аккаунт, поэтому это просто заявка в друзья.' }),
+      acts, msg);
+    ov.appendChild(sheet); document.body.appendChild(ov); document.body.classList.add('pf-lock');
   }
 
   /* ----- вкладка «Друзья»: две подвкладки ----- */
@@ -117,7 +189,7 @@
       [el('b', { text: 'Тебя зовут в компанию' }), el('span', { class: 'muted', text: 'Посмотреть приглашение →' })]) : null;
     function reload() { fill(lists); }
     fill(lists);
-    return [coNote, mine, inv, search, lists, ratingSoon('Рейтинг среди друзей')].filter(Boolean);
+    return [coNote, mine, inv, search, lists, invitesCard(), ratingSoon('Рейтинг среди друзей')].filter(Boolean);
   }
 
   async function fill(lists) {
@@ -522,5 +594,5 @@
     return wrap;
   }
 
-  window.Friends = { view: view, profileButton: profileButton, chooseFirst: chooseFirst, visLine: visLine, invite: invite, openJoin: openJoin, VIS_NAME: VIS_NAME };
+  window.Friends = { view: view, profileButton: profileButton, chooseFirst: chooseFirst, visLine: visLine, invite: invite, openJoin: openJoin, openInvite: openInvite, VIS_NAME: VIS_NAME };
 })();

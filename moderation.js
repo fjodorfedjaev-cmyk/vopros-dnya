@@ -7,7 +7,7 @@
   var REASONS = [['spam', 'Спам'], ['abuse', 'Оскорбления или травля'], ['nsfw', 'Неприличное'], ['personal', 'Личные данные'], ['other', 'Другое']];
   var REASON = {}; REASONS.forEach(function (r) { REASON[r[0]] = r[1]; });
   var KIND = { answer: 'Ответ', comment: 'Комментарий', profile: 'Профиль', company: 'Компания' };
-  var ACTION = { dismiss: 'Отклонено', hide: 'Скрыто', unhide: 'Возвращено', warn: 'Предупреждение', restrict: 'Ограничен', unrestrict: 'Ограничение снято', company_rename: 'Компания переименована', company_dissolve: 'Компания распущена' };
+  var ACTION = { dismiss: 'Отклонено', hide: 'Скрыто', unhide: 'Возвращено', warn: 'Предупреждение', restrict: 'Ограничен', unrestrict: 'Ограничение снято', company_rename: 'Компания переименована', company_dissolve: 'Компания распущена', invite_block: 'Награды за приглашения отключены', invite_unblock: 'Награды за приглашения включены' };
   var WARN_DEFAULT = 'Твой ответ или комментарий нарушает правила. Пожалуйста, будь аккуратнее.';
   var fmtTime = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -160,7 +160,7 @@
 
   /* ----- Страница модератора ----- */
   var M = { tab: 'open', data: null, err: null, seq: 0 };
-  var TABS = [['open', 'Жалобы'], ['closed', 'Решённые'], ['restricted', 'Ограничения'], ['log', 'Журнал']];
+  var TABS = [['open', 'Жалобы'], ['closed', 'Решённые'], ['restricted', 'Ограничения'], ['invites', 'Приглашения'], ['log', 'Журнал']];
 
   function view() {
     api();
@@ -182,6 +182,7 @@
   async function fill(body) {
     var seq = ++M.seq, tab = M.tab;
     body.replaceChildren(el('p', { class: 'muted', text: 'Загружаю…' }));
+    if (tab === 'invites') { fillInvites(body, seq); return; }
     try {
       var data = tab === 'open' || tab === 'closed' ? await rpc('mod_reports', { p_status: tab })
         : tab === 'restricted' ? await rpc('mod_restricted') : await rpc('mod_log', { p_limit: 200 });
@@ -282,6 +283,53 @@
     kids.push(msg);
     var card = el('article', { class: 'card stack md-card' }, kids.filter(Boolean));
     return card;
+  }
+
+  // «Приглашения»: кто кого пригласил, когда, статус; отключить / вернуть награды человеку (решение — в журнал).
+  async function fillInvites(body, seq) {
+    try {
+      var d = await rpc('mod_invites', { p_limit: 300 });
+      if (seq !== M.seq) return;
+      var reload = function () { fillInvites(body, ++M.seq); };
+      var msg = el('p', { class: 'msg', role: 'status' });
+      var kids = [el('p', { class: 'muted', text: 'Награда: ' + d.reward_coins + ' монет пригласившему, паков новичку: ' + d.newbie_packs +
+        ' · лимит: ' + (d.limit == null ? 'нет' : d.limit) + ' · общий код: ' + (d.code_enabled ? 'включён' : 'выключен') + '. Меняется в таблице app_settings.' })];
+      function toggle(uid, name, blocked) {
+        return el('button', { type: 'button', class: 'btn' + (blocked ? '' : ' danger'), text: blocked ? 'Вернуть награды' : 'Отключить награды', onclick: async function (ev) {
+          var note = window.prompt((blocked ? 'Вернуть' : 'Отключить') + ' награды за приглашения: ' + (name || '') + '. Примечание для журнала:', '');
+          if (note === null) return;
+          ev.currentTarget.disabled = true;
+          try { await rpc(blocked ? 'mod_invite_unblock' : 'mod_invite_block', { p_user: uid, p_note: note || null }); A.toast(blocked ? 'Награды включены' : 'Награды отключены'); reload(); }
+          catch (e) { A.showError(msg, e); ev.currentTarget.disabled = false; }
+        } });
+      }
+      if ((d.blocked || []).length) {
+        kids.push(el('h3', { class: 'md-sub', text: 'Награды отключены · ' + d.blocked.length }));
+        d.blocked.forEach(function (b) {
+          kids.push(el('div', { class: 'card md-block-row' }, [el('span', { class: 'md-block-name' }, [el('b', { text: b.name || '—' }), el('br'),
+            el('span', { class: 'muted', text: 'с ' + when(b.since) + (b.note ? ' · ' + b.note : '') })]), toggle(b.user_id, b.name, true)]));
+        });
+      }
+      var items = d.items || [];
+      kids.push(el('h3', { class: 'md-sub', text: 'Приглашения · ' + items.length }));
+      if (!items.length) kids.push(el('p', { class: 'empty', text: 'Пока никого не пригласили.' }));
+      items.forEach(function (x) {
+        var st = x.invitee_deleted ? 'аккаунт удалён' : x.result === 'rewarded' ? 'награда выдана (+' + (x.coins || 0) + ', паков ' + (x.packs || 0) + ')'
+          : x.result === 'blocked' ? 'без награды: отключено' : x.result === 'limit' ? 'без награды: лимит' : x.result ? 'без награды'
+          : 'ждём ответов · ' + Math.min(x.days || 0, 2) + ' из 2';
+        kids.push(el('div', { class: 'card stack md-inv-row' }, [
+          el('p', { class: 'md-who' }, [el('b', { text: x.inviter_name || '—' }), el('span', { class: 'muted', text: ' → ' }), el('b', { text: x.invitee_name || '—' }),
+            el('span', { class: 'muted', text: ' · ' + (x.via === 'company' ? 'ссылка компании' : 'личная ссылка') + ' · ' + when(x.created_at) })]),
+          el('p', { class: 'muted', text: st + (x.inviter_blocked ? ' · у пригласившего награды отключены' : '') }),
+          el('div', { class: 'md-actions' }, [toggle(x.inviter, x.inviter_name, x.inviter_blocked)])
+        ]));
+      });
+      kids.push(msg);
+      body.replaceChildren.apply(body, kids);
+    } catch (e) {
+      if (seq !== M.seq) return;
+      var m = el('p', { class: 'msg' }); A.showError(m, e); body.replaceChildren(m);
+    }
   }
 
   function restrictedRow(x, reload) {
