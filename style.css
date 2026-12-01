@@ -2779,3 +2779,23 @@ body.pf-lock { overflow: hidden; }
 .adm-link .seg-badge[hidden] { display: none; }
 #adm-sug .segment { margin: 4px 0 10px; }
 .adm-card { margin-top: 12px; }
+
+/* Своя картинка на аватарке: картинка заполняет кружок, буква/смайлик под ней не видны */
+.avatar { position: relative; overflow: hidden; }
+.avatar .av-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.avatar.pic { color: transparent !important; background: #2A2624; }
+.av-own { display: grid; gap: 6px; padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.av-own-row { display: flex; align-items: center; gap: 12px; }
+.av-own-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.avatar.av-own-pic { width: 52px; height: 52px; }
+.av-own-note { margin: 0; }
+/* мини-профиль: своя картинка крупно, «Пожаловаться на аватарку» */
+.pf-av-btn { padding: 0; border: 0; background: none; border-radius: 50%; }
+.pf-zoom-av { display: grid; justify-items: center; gap: 12px; padding: 8px 0 4px; }
+.pf-zoom-av .avatar { width: 200px; height: 200px; font-size: 80px; }
+/* модерация: картинка из жалобы */
+.md-pic { display: flex; align-items: center; gap: 12px; }
+.md-pic img { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; background: #2A2624; }
+/* три ссылки («Пожаловаться», «…на аватарку», «Заблокировать») — переносятся, не вылезают за окно */
+.pf-mod { flex-wrap: wrap; gap: 0 16px; }
+.pf-mod .link { white-space: nowrap; }

@@ -6,8 +6,8 @@
   var A = null;
   var REASONS = [['spam', 'Спам'], ['abuse', 'Оскорбления или травля'], ['nsfw', 'Неприличное'], ['personal', 'Личные данные'], ['other', 'Другое']];
   var REASON = {}; REASONS.forEach(function (r) { REASON[r[0]] = r[1]; });
-  var KIND = { answer: 'Ответ', comment: 'Комментарий', profile: 'Профиль', company: 'Компания' };
-  var ACTION = { dismiss: 'Отклонено', hide: 'Скрыто', unhide: 'Возвращено', warn: 'Предупреждение', restrict: 'Ограничен', unrestrict: 'Ограничение снято', company_rename: 'Компания переименована', company_dissolve: 'Компания распущена', invite_block: 'Награды за приглашения отключены', invite_unblock: 'Награды за приглашения включены' };
+  var KIND = { answer: 'Ответ', comment: 'Комментарий', profile: 'Профиль', company: 'Компания', avatar: 'Аватарка' };
+  var ACTION = { avatar_remove: 'Аватарка убрана', dismiss: 'Отклонено', hide: 'Скрыто', unhide: 'Возвращено', warn: 'Предупреждение', restrict: 'Ограничен', unrestrict: 'Ограничение снято', company_rename: 'Компания переименована', company_dissolve: 'Компания распущена', invite_block: 'Награды за приглашения отключены', invite_unblock: 'Награды за приглашения включены' };
   var WARN_DEFAULT = 'Твой ответ или комментарий нарушает правила. Пожалуйста, будь аккуратнее.';
   var fmtTime = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -206,10 +206,21 @@
     return el('div', { class: 'md-text' + (extra ? ' ' + extra : '') }, [el('span', { class: 'lbl', text: label }), el('p', { text: txt })]);
   }
 
+  // Жалоба на аватарку: та картинка, на которую жаловались (модератору хранилище даёт ссылку), и что сейчас
+  function avBlock(r, cur) {
+    var pic = el('div', { class: 'md-pic' }, [el('span', { class: 'muted', text: 'Загружаю картинку…' })]);
+    if (A.avUrl) A.avUrl(r.target_id).then(function (u) {
+      pic.replaceChildren(u ? el('img', { src: u, alt: 'Аватарка из жалобы' }) : el('span', { class: 'muted', text: 'Картинки уже нет (стёрта).' }));
+    }, function () { pic.replaceChildren(el('span', { class: 'muted', text: 'Картинка не загрузилась.' })); });
+    var now = !cur ? '' : cur.same ? 'Сейчас стоит эта картинка.' : cur.has_custom ? 'Сейчас стоит другая картинка.' : 'Сейчас — стандартная аватарка.';
+    return el('div', { class: 'md-text' }, [el('span', { class: 'lbl', text: 'Картинка на момент жалобы' }), pic,
+      now ? el('p', { class: 'muted', text: now + (cur && cur.ban_until ? ' Загрузка запрещена до ' + when(cur.ban_until) + '.' : '') }) : null]);
+  }
+
   function reportCard(r, tab, reload) {
     var me = A.me();
     var snap = r.snapshot || {}, cur = r.current || null;
-    var isCo = r.target_kind === 'company';
+    var isCo = r.target_kind === 'company', isAv = r.target_kind === 'avatar';
     var coText = function (x) { return (x.name || '') + (x.members != null ? ' · участников: ' + x.members : '') + (x.owner_name ? ' · владелец: ' + x.owner_name : ''); };
     var snapText = isCo ? coText(snap) : r.target_kind === 'profile' ? ((snap.avatar ? snap.avatar + ' ' : '') + (snap.name || '')) : (snap.body || '');
     if (isCo && cur && cur.exists === false) cur = null;
@@ -227,9 +238,9 @@
       ]),
       el('p', { class: 'md-who' }, [el('span', { class: 'muted', text: 'Пожаловался: ' }), el('span', { text: r.reporter_name || '—' })]),
       r.note ? textBlock('Пояснение', r.note) : null,
-      textBlock(isCo ? 'Компания на момент жалобы' : r.target_kind === 'profile' ? 'Профиль на момент жалобы' : 'Текст на момент жалобы', snapText || '—'),
-      cur && curText !== snapText ? textBlock('Сейчас', curText || '—') : null,
-      !cur && r.target_kind !== 'profile' ? el('p', { class: 'muted', text: isCo ? 'Сейчас: компании больше нет.' : 'Сейчас: удалено автором.' }) : null,
+      isAv ? avBlock(r, cur) : textBlock(isCo ? 'Компания на момент жалобы' : r.target_kind === 'profile' ? 'Профиль на момент жалобы' : 'Текст на момент жалобы', snapText || '—'),
+      !isAv && cur && curText !== snapText ? textBlock('Сейчас', curText || '—') : null,
+      !isAv && !cur && r.target_kind !== 'profile' ? el('p', { class: 'muted', text: isCo ? 'Сейчас: компании больше нет.' : 'Сейчас: удалено автором.' }) : null,
       cur && cur.hidden ? el('p', { class: 'md-flag-line', text: cur.hidden_reason === 'restricted' ? 'Скрыт: автор ограничен' : 'Скрыт модератором' }) : null,
       r.reports_on_target > 1 ? el('p', { class: 'muted', text: 'Жалоб на это всего: ' + r.reports_on_target }) : null
     ];
@@ -238,7 +249,8 @@
       var note = el('input', { type: 'text', class: 'md-dnote', maxlength: 500, placeholder: 'Примечание к решению (для журнала)' });
       var warnBox = el('div', { class: 'md-warnbox', hidden: true });
       var warnText = el('textarea', { rows: 3, maxlength: 500 });
-      warnText.value = isCo ? 'Название или поведение твоей компании нарушает правила. Пожалуйста, будь аккуратнее.' : WARN_DEFAULT;
+      warnText.value = isCo ? 'Название или поведение твоей компании нарушает правила. Пожалуйста, будь аккуратнее.'
+        : isAv ? 'Твоя аватарка нарушает правила. Пожалуйста, выбери другую картинку.' : WARN_DEFAULT;
       async function decide(action, message) {
         Array.prototype.forEach.call(card.querySelectorAll('button'), function (b) { b.disabled = true; });
         try {
@@ -256,7 +268,10 @@
       var gone = r.target_deleted || !r.target_user;
       kids.push(note, el('div', { class: 'md-actions' }, [
         el('button', { type: 'button', class: 'btn', text: 'Отклонить', onclick: function () { decide('dismiss'); } }),
-        !isCo && r.target_kind !== 'profile' && cur && !cur.hidden ? el('button', { type: 'button', class: 'btn', text: 'Скрыть', onclick: function () { decide('hide'); } }) : null,
+        !isCo && !isAv && r.target_kind !== 'profile' && cur && !cur.hidden ? el('button', { type: 'button', class: 'btn', text: 'Скрыть', onclick: function () { decide('hide'); } }) : null,
+        isAv && !self ? el('button', { type: 'button', class: 'btn danger', text: 'Убрать аватарку', title: 'Вернётся стандартная, 7 дней без своей картинки', onclick: function () {
+          if (window.confirm('Убрать аватарку? У человека будет стандартная, новую картинку 7 дней загрузить нельзя.')) decide('avatar_remove');
+        } }) : null,
         isCo && cur ? el('button', { type: 'button', class: 'btn', text: 'Переименовать', title: 'Название станет «Компания №…»', onclick: function () { decide('company_rename'); } }) : null,
         isCo && cur ? el('button', { type: 'button', class: 'btn danger', text: 'Распустить', onclick: function () {
           if (window.confirm('Распустить компанию «' + (cur.name || '') + '»? Все выйдут, их ответы «Компания» станут «Только я».')) decide('company_dissolve');

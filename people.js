@@ -65,6 +65,10 @@
 
     var av = A.avatar(name, color, false, emoji);
     av.classList.add('pf-av');
+    if (A.avTag) A.avTag(av, uid);
+    var hasPic = !!(A.avHas && A.avHas(uid));
+    // своя картинка — нажал, и она крупно (там же «Пожаловаться на аватарку»)
+    var avEl = hasPic ? el('button', { type: 'button', class: 'pf-av-btn', 'aria-label': 'Аватарка крупно', onclick: function () { zoomAv(sheet, uid, info, d, name, color, emoji, me); } }, [av]) : av;
     var today = pick('answered_today'), streak = pick('streak');
     var line = el('p', { class: 'pf-meta' });
     if (z) line.appendChild(el('span', { class: 'pf-zod' }, [z.icon, z.name]));
@@ -81,7 +85,7 @@
     var kids = [
       el('button', { type: 'button', class: 'pf-close kc-close', 'aria-label': 'Закрыть', text: '×', onclick: close }),
       el('div', { class: 'pf-head' }, [
-        av,
+        avEl,
         el('h2', { class: 'pf-name', text: name }),
         me ? el('span', { class: 'pf-me', text: 'это ты' }) : null,
         line.childNodes.length ? line : null,
@@ -114,6 +118,7 @@
     if (!me && d && !d.deleted && window.Moderation) {
       kids.push(el('div', { class: 'pf-mod' }, [
         el('button', { type: 'button', class: 'link quiet', text: 'Пожаловаться', onclick: function () { close(); window.Moderation.report('profile', uid, name); } }),
+        hasPic ? el('button', { type: 'button', class: 'link quiet', text: 'Пожаловаться на аватарку', onclick: function () { close(); window.Moderation.report('avatar', uid, name); } }) : null,
         el('button', { type: 'button', class: 'link quiet', text: 'Заблокировать', onclick: function () { close(); window.Moderation.block(uid, name); } })
       ]));
     }
@@ -134,6 +139,20 @@
       el('div', { class: 'pf-zoom' }, [window.Cards.face(c, c.serial, 'lg')]),
       el('p', { class: 'kb-info', text: R.name + ' · ' + (c.serial > c.copies ? '№' + c.serial + '/' + c.copies + ' · из пака' : c.copies === 1 ? '1/1' : '№' + c.serial + ' из ' + c.copies) }),
       el('div', { class: 'kc-actions' }, [el('button', { type: 'button', class: 'btn', text: 'Назад', onclick: function () { draw(sheet, uid, info, d, false); } })])
+    );
+  }
+
+  // Своя картинка крупно; чужая — с «Пожаловаться на аватарку»
+  function zoomAv(sheet, uid, info, d, name, color, emoji, me) {
+    var big = A.avatar(name, color, false, emoji);
+    if (A.avTag) A.avTag(big, uid);
+    sheet.replaceChildren(
+      el('button', { type: 'button', class: 'pf-close kc-close', 'aria-label': 'Закрыть', text: '×', onclick: close }),
+      el('div', { class: 'pf-zoom-av' }, [big, el('b', { text: name })]),
+      el('div', { class: 'kc-actions' }, [
+        el('button', { type: 'button', class: 'btn', text: 'Назад', onclick: function () { draw(sheet, uid, info, d, false); } }),
+        !me && window.Moderation ? el('button', { type: 'button', class: 'btn quiet-btn', text: 'Пожаловаться на аватарку', onclick: function () { close(); window.Moderation.report('avatar', uid, name); } }) : null
+      ].filter(Boolean))
     );
   }
 

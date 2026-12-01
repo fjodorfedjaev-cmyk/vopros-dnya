@@ -212,6 +212,7 @@
     opts = opts || {};
     if (!uid) return el('span', { class: opts.cls || null }, kids);
     var b = el('button', { type: 'button', class: 'person' + (opts.cls ? ' ' + opts.cls : ''), 'aria-label': opts.label || null }, kids);
+    Array.prototype.forEach.call(b.querySelectorAll('.avatar'), function (a) { avTag(a, uid); });   // своя картинка, если есть и видна
     b.addEventListener('click', function (ev) {
       ev.stopPropagation();
       if (opts.guard && opts.guard() === false) return;
@@ -219,6 +220,71 @@
     });
     return b;
   }
+  /* ----- Своя картинка на аватарке (avatars_01): путь — avatar_paths (только тех, чей профиль мне виден; блокировки внутри),
+     картинка — временная ссылка хранилища на час (createSignedUrls; хранилище само проверяет видимость). Нет картинки или
+     не загрузилась — обычная аватарка (смайлик или буква). Аватарки с номером человека помечены data-av. ----- */
+  var AV = { path: {}, at: {}, url: {}, want: {}, timer: null };
+  var AV_TTL = 3600, AV_RECHECK = 10 * 60 * 1000;
+  function avTag(a, uid) {
+    if (!a || !uid) return a;
+    a.setAttribute('data-av', uid);
+    var p = AV.path[uid], u = p && AV.url[p];
+    if (p === undefined || Date.now() - (AV.at[uid] || 0) > AV_RECHECK || (p && !(u && u.exp > Date.now()))) avWant(uid);
+    avShow(a, u && u.url && u.exp > Date.now() ? u.url : null);
+    return a;
+  }
+  function avShow(a, url) {
+    var img = a.querySelector('img.av-img');
+    if (!url) { if (img) img.remove(); a.classList.remove('pic'); return; }
+    if (!img) {
+      img = el('img', { class: 'av-img', alt: '', decoding: 'async' });
+      img.addEventListener('error', function () { img.remove(); a.classList.remove('pic'); });
+      a.appendChild(img);
+    }
+    if (img.getAttribute('src') !== url) img.setAttribute('src', url);
+    a.classList.add('pic');
+  }
+  function avWant(uid) { AV.want[uid] = 1; if (!AV.timer) AV.timer = setTimeout(avLoad, 40); }
+  async function avLoad() {
+    AV.timer = null;
+    var uids = Object.keys(AV.want); AV.want = {};
+    if (!uids.length || !sb || S.stage !== 'app') return;
+    var now = Date.now();
+    try {
+      var r = await sb.rpc('avatar_paths', { p_users: uids });
+      if (r.error) throw r.error;
+      var got = {}; (r.data || []).forEach(function (x) { got[x.user_id] = x.path; });
+      var need = [];
+      uids.forEach(function (u) {
+        AV.path[u] = got[u] || null; AV.at[u] = now;
+        var p = got[u]; if (p && !(AV.url[p] && AV.url[p].exp > now + 60000) && need.indexOf(p) < 0) need.push(p);
+      });
+      if (need.length) {
+        var sg = await sb.storage.from('avatars').createSignedUrls(need, AV_TTL);
+        var ok = {};
+        (sg.data || []).forEach(function (x) { if (x && x.signedUrl && x.path) { ok[x.path] = 1; AV.url[x.path] = { url: x.signedUrl, exp: now + (AV_TTL - 120) * 1000 }; } });
+        need.forEach(function (p) { if (!ok[p]) AV.url[p] = { url: null, exp: now + 5 * 60000 }; });   // не дали ссылку — 5 минут не спрашиваем
+      }
+    } catch (e) {
+      uids.forEach(function (u) { AV.at[u] = now; if (AV.path[u] === undefined) AV.path[u] = null; });
+    }
+    uids.forEach(function (u) {
+      var p = AV.path[u], x = p && AV.url[p];
+      Array.prototype.forEach.call(document.querySelectorAll('[data-av="' + u + '"]'), function (a) { avShow(a, x && x.url ? x.url : null); });
+    });
+  }
+  function avForget(uid) { delete AV.path[uid]; delete AV.at[uid]; }
+  function avHas(uid) { return !!AV.path[uid]; }
+  // Временная ссылка на любой файл, который мне можно видеть (модератору — картинки из жалоб)
+  async function avUrl(path) {
+    var x = AV.url[path];
+    if (x && x.url && x.exp > Date.now()) return x.url;
+    var r = await sb.storage.from('avatars').createSignedUrl(path, AV_TTL);
+    if (r.error || !r.data) return null;
+    AV.url[path] = { url: r.data.signedUrl, exp: Date.now() + (AV_TTL - 120) * 1000 };
+    return r.data.signedUrl;
+  }
+
   // Что уже есть на телефоне про участника — мини-профиль показывает это сразу, остальное догружает
   function memberInfo(uid) {
     var m = (S.members || []).filter(function (x) { return x.id === uid; })[0] || (S.people && S.people[uid]) || {};
@@ -285,6 +351,11 @@
     else if (m.indexOf('no_company') >= 0) text = 'Ты не в компании — «Компания» выбрать нельзя.';
     else if (m.indexOf('casino_off') >= 0) text = 'Казино сейчас выключено.';
     else if (m.indexOf('duels_off') >= 0) text = 'Дуэли в Секторе выключены.';
+    else if (m.indexOf('avatar_limit') >= 0) text = 'Сегодня картинку уже меняли 3 раза. Попробуй завтра.';
+    else if (m.indexOf('avatar_banned') >= 0) text = 'Модератор убрал картинку — новую пока загрузить нельзя.';
+    else if (m.indexOf('avatar_too_big') >= 0) text = 'Картинка больше 2 МБ — выбери поменьше.';
+    else if (m.indexOf('avatar_bad_type') >= 0) text = 'Подойдёт только картинка JPEG, PNG или WebP.';
+    else if (m.indexOf('avatar_store_failed') >= 0 || m.indexOf('avatar_bad_path') >= 0) text = 'Не получилось сохранить картинку. Попробуй ещё раз.';
     else if (m.indexOf('invite_required') >= 0) text = 'Нужно приглашение: личная ссылка от участника.';
     else if (m.indexOf('invite_not_found') >= 0) text = 'Приглашение не работает: ссылку поменяли или она с ошибкой. Попроси новую.';
     else if (m.indexOf('invite_self') >= 0) text = 'Себя пригласить нельзя.';
@@ -1415,7 +1486,8 @@
   function pointsWord(n) { return plural(n, 'монета', 'монеты', 'монет'); }
   // Сколько прибавилось с прошлого баланса — до сотых (без хвостов вида 29,999999 от вычитания дробных чисел в браузере).
   function gainSince(before) { return Math.round((balance() - before) * 100) / 100; }
-  function gainToast(n) { toast('+' + fmt(n) + ' ' + (n % 1 ? 'монеты' : pointsWord(n)) + ' 🪙'); }
+  // В самом уведомлении — целое число (решение автора 01.12): «+30 монет». Баланс и расчёты не трогаем.
+  function gainToast(n) { var r = Math.round(n); if (r > 0) toast('+' + r + ' ' + pointsWord(r) + ' 🪙'); }
 
   function startPolling() {
     if (!S.timer) S.timer = setInterval(refreshQuietly, POLL_MS);
@@ -2066,7 +2138,7 @@
           pchip,
           chip,
           el('span', { class: 'name', text: S.profile.display_name }),
-          avatar(S.profile.display_name, S.profile.color, false, S.profile.avatar)
+          avTag(avatar(S.profile.display_name, S.profile.color, false, S.profile.avatar), S.userId)
         ])
       ]),
       el('nav', { class: 'tabs', 'aria-label': 'Разделы' }, tabs.map(function (t) {
@@ -3623,6 +3695,97 @@
 
   /* ----- профиль ----- */
 
+  /* ----- Своя картинка: загрузить / вернуть стандартную (сохраняется сразу, без «Сохранить») ----- */
+  // Картинку (JPEG, PNG, WebP до 2 МБ) телефон обрезает до квадрата по центру, уменьшает до 256×256 и перекодирует —
+  // так стираются данные съёмки (где и чем снято). Принимает файл Edge Function avatar: ещё раз проверяет тип и размер.
+  var AV_TYPES = ['image/jpeg', 'image/png', 'image/webp'], AV_MAX = 2 * 1024 * 1024, AV_SIDE = 256;
+  async function avLoadStatus() {
+    var r = await sb.rpc('avatar_status');
+    if (r.error) throw r.error;
+    S.avStatus = r.data || {};
+    return S.avStatus;
+  }
+  function avSquare(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h);
+          if (!side) throw new Error('avatar_bad_type');
+          var c = document.createElement('canvas'); c.width = AV_SIDE; c.height = AV_SIDE;
+          var g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+          g.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, AV_SIDE, AV_SIDE);
+          URL.revokeObjectURL(url);
+          c.toBlob(function (b) {
+            if (b && b.type === 'image/webp') return resolve(b);
+            c.toBlob(function (j) { j ? resolve(j) : reject(new Error('avatar_bad_type')); }, 'image/jpeg', 0.9);   // старые Safari не умеют WebP
+          }, 'image/webp', 0.88);
+        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('avatar_bad_type')); };
+      img.src = url;
+    });
+  }
+  async function avUpload(file) {
+    if (!file || AV_TYPES.indexOf(file.type) < 0) throw new Error('avatar_bad_type');
+    if (file.size > AV_MAX) throw new Error('avatar_too_big');
+    var blob = await avSquare(file);
+    var ss = await sb.auth.getSession();
+    var tok = ss && ss.data && ss.data.session && ss.data.session.access_token;
+    if (!tok) throw new Error('not_signed_in');
+    var res = await fetch(CFG.SUPABASE_URL + '/functions/v1/avatar', {
+      method: 'POST', body: blob, cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + tok, apikey: CFG.SUPABASE_KEY, 'Content-Type': blob.type }
+    });
+    var j = await res.json().catch(function () { return {}; });
+    if (!res.ok || !j.path) throw new Error(j.error || 'avatar_store_failed');
+    return j;
+  }
+  function avCustomBox(onChange) {
+    var box = el('div', { class: 'av-own' });
+    var msg = el('p', { class: 'msg', role: 'status' });
+    var input = el('input', { type: 'file', accept: AV_TYPES.join(','), hidden: true });
+    function fill() {
+      var st = S.avStatus;
+      if (!st) { box.replaceChildren(el('p', { class: 'muted small', text: 'Своя картинка: загружаю…' })); return; }
+      var restricted = S.mod && S.mod.restricted;
+      var up = el('button', { type: 'button', class: 'btn' + (st.path ? '' : ' primary'), text: st.path ? 'Заменить картинку' : 'Загрузить свою картинку',
+        disabled: !st.can_upload, onclick: function () { input.click(); } });
+      var reset = st.path ? el('button', { type: 'button', class: 'btn quiet-btn', text: 'Вернуть стандартную', onclick: async function (ev) {
+        ev.currentTarget.disabled = true; showMsg(msg, '', 'Убираю…');
+        try {
+          var r = await sb.rpc('avatar_reset'); if (r.error) throw r.error;
+          avForget(S.userId); await avLoadStatus(); toast('Стандартная аватарка'); onChange();
+        } catch (e) { showError(msg, e); ev.currentTarget.disabled = false; }
+      } }) : null;
+      var why = st.why === 'restricted' || restricted ? 'Аккаунт ограничен модератором: свою картинку загрузить нельзя.'
+        : st.why === 'avatar_banned' ? 'Модератор убрал картинку: новую можно загрузить ' + (st.ban_until ? 'после ' + fmtWhen(st.ban_until) : 'позже') + '.'
+        : st.why === 'avatar_limit' ? 'Сегодня уже ' + st.per_day + ' смены картинки. Следующая — ' + (st.next_at ? fmtWhen(st.next_at) : 'завтра') + '.'
+        : 'JPEG, PNG или WebP до 2 МБ. Обрежем до квадрата и уменьшим, данные съёмки сотрём. Смен сегодня осталось: ' + st.left + ' из ' + st.per_day + '.';
+      var cur = st.path ? avTag(avatar(S.profile.display_name, S.profile.color, false, S.profile.avatar), S.userId) : null;
+      if (cur) cur.classList.add('av-own-pic');
+      box.replaceChildren.apply(box, [
+        el('div', { class: 'av-own-row' }, [cur, el('div', { class: 'av-own-acts' }, [up, reset].filter(Boolean))].filter(Boolean)),
+        el('p', { class: 'muted small av-own-note', text: why }),
+        st.path ? el('p', { class: 'muted small', text: 'Сейчас стоит своя картинка — смайлик ниже будет виден после «Вернуть стандартную».' }) : null,
+        input, msg].filter(Boolean));
+    }
+    input.addEventListener('change', async function () {
+      var f = input.files && input.files[0]; input.value = '';
+      if (!f) return;
+      Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.disabled = true; });
+      showMsg(msg, '', 'Загружаю…');
+      try { await avUpload(f); avForget(S.userId); await avLoadStatus(); toast('Аватарка обновлена'); onChange(); }
+      catch (e) { try { await avLoadStatus(); } catch (e2) { /* ничего */ } fill(); showError(msg, e); }
+    });
+    fill();
+    if (!S.avStatus) avLoadStatus().then(fill, function (e) { box.replaceChildren(msg); showError(msg, e); });
+    return box;
+  }
+  function fmtWhen(iso) {
+    try { return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch (e) { return ''; }
+  }
+
   function emojiPicker(current, initial, onPick) {
     var box = el('div', { class: 'emojis', role: 'radiogroup', 'aria-label': 'Аватарка' });
     // если у человека смайлик, которого нет в списке, он всё равно виден и отмечен — первым
@@ -3696,7 +3859,7 @@
     function paint() {
       var z = zodiacOf(zodiac);
       var dot = el('i'); dot.style.setProperty('--c', color);
-      bAvatar.replaceChildren(el('span', { class: 'set-vis' }, [avatar(S.profile.display_name, color, false, emoji)]), el('span', { class: 'set-l', text: 'Аватарка' }));
+      bAvatar.replaceChildren(el('span', { class: 'set-vis' }, [avTag(avatar(S.profile.display_name, color, false, emoji), S.userId)]), el('span', { class: 'set-l', text: 'Аватарка' }));
       bColor.replaceChildren(el('span', { class: 'set-vis' }, [el('span', { class: 'set-rainbow', 'aria-hidden': 'true' }, [dot])]), el('span', { class: 'set-l', text: 'Цвет' }));
       bZodiac.replaceChildren(el('span', { class: 'set-vis zod-g', 'aria-hidden': 'true', text: z ? null : '?' }, z ? [ico(z[0])] : []), el('span', { class: 'set-l', text: z ? z[2] : 'Знак' }));
       var opened = S.profileOpen;
@@ -3706,7 +3869,7 @@
       panel.hidden = false; back.hidden = false;
       var title = opened === 'avatar' ? 'Аватарка' : opened === 'color' ? 'Цвет' : opened === 'mix' ? 'Свой цвет' : 'Знак зодиака';
       var body;
-      if (opened === 'avatar') body = emojiPicker(emoji, initial, function (e) { emoji = e; picked(); });
+      if (opened === 'avatar') body = el('div', { class: 'stack tight' }, [avCustomBox(function () { paint(); }), emojiPicker(emoji, initial, function (e) { emoji = e; picked(); })]);
       else if (opened === 'color') body = swatchPicker(color, function (c) { color = c; picked(); }, function () { S.profileOpen = 'mix'; paint(); });
       else if (opened === 'mix') {
         // Своя палитра. Сохраняет оттенок только «Готово»; закрыл иначе (крестик, мимо, «Назад») — оттенок отменяется.
@@ -3847,7 +4010,7 @@
     stopGame(); S.board = { week: null, all: null };
     S.kd = { question: blankGame(), fill: blankGame(), poll: blankGame() }; S.pollX = null; S.kind = 'question'; S.archiveKind = 'question'; S.sug = blankSug();
     S.members = []; S.stats = []; S.group = null; S.coins = {};
-    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false; S.mod = {}; S.extra = {}; S.people = {}; S.ansVis = null; S.joinInfo = null; S.xp = null; LV.shown = 0;
+    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false; S.mod = {}; S.extra = {}; S.people = {}; S.ansVis = null; S.joinInfo = null; S.xp = null; LV.shown = 0; S.avStatus = null; AV.path = {}; AV.at = {}; AV.url = {};
     render();
   }
 
@@ -4229,6 +4392,8 @@
       extra: function () { return S.extra || {}; }, extraSet: function (o) { S.extra = Object.assign(S.extra || {}, o); },
       refreshExtra: async function () { await loadExtra(); },
       siteUrl: siteUrl,
+      // своя картинка на аватарке
+      avTag: avTag, avHas: avHas, avUrl: avUrl,
       // «Позвать в игру» из компании: открыть карточную игру (durak/poker/bluff — комнаты)
       openGame: function (mode) {
         if (S.view === 'game') { if (S.gameMode !== mode) setGameMode(mode); else render(); }
