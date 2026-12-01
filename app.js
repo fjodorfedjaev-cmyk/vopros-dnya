@@ -2879,36 +2879,43 @@
     };
   }
 
-  // Во вкладке «Игры» разделы: «Сектор», «Зигзаг», «Карты», «Настольные» (board.js, пока «Скоро») и «Казино».
+  // Во вкладке «Игры» разделы: «Соло» (Сектор с дуэлями и Зигзаг), «Карты», «Настольные» (board.js, пока «Скоро») и «Казино».
   // «Казино» можно выключить целиком: app_settings.casino_enabled (сайт узнаёт из my_profile_extra → flags.casino).
   // «Ферма» спрятана (данные целы, farm.js не подключён). Выбор раздела запоминается на этом телефоне.
   // «Карты» открывает окошко с карточными играми: «Китайский дурак», «Покер» и «Верю — не верю».
   function casinoOn() { return !(S.extra && S.extra.flags && S.extra.flags.casino === false); }
   var CARD_GAMES = [['durak', 'Китайский дурак', '♣︎'], ['poker', 'Покер', '♠︎'], ['bluff', 'Верю — не верю', '♥︎']];
   function isCardGame(m) { return m === 'durak' || m === 'poker' || m === 'bluff'; }
+  // «Соло» и «Карты» — кнопки с окошком выбора; остальные разделы открываются сразу.
+  var SOLO_GAMES = [['sector', 'Сектор', '◎'], ['zigzag', 'Зигзаг', '⤳']];
+  function isSoloGame(m) { return m === 'sector' || m === 'zigzag'; }
+  var GAME_PICKS = {
+    solo: { label: 'Соло-игры', list: SOLO_GAMES, is: isSoloGame, cls: 'cards-pick solo-pick' },
+    cards: { label: 'Карточные игры', list: CARD_GAMES, is: isCardGame, cls: 'cards-pick' }
+  };
   function gameSwitch() {
-    var items = [['sector', 'Сектор'], ['zigzag', 'Зигзаг'], ['cards', 'Карты'], ['board', 'Настольные'], ['casino', 'Казино']]
+    var items = [['solo', 'Соло'], ['cards', 'Карты'], ['board', 'Настольные'], ['casino', 'Казино']]
       .filter(function (x) { return x[0] !== 'casino' || casinoOn(); });
     var seg = el('div', { class: 'segment day-switch game-switch', role: 'group', 'aria-label': 'Какая игра', style: 'grid-template-columns: repeat(' + items.length + ', auto)' }, items.map(function (x) {
-      var cards = x[0] === 'cards';
+      var pick = GAME_PICKS[x[0]];
       return el('button', {
-        type: 'button', 'aria-pressed': String(cards ? isCardGame(S.gameMode) : S.gameMode === x[0]),
-        'aria-label': x[2] ? x[1] + ' (' + x[2] + '-версия)' : null,
-        'aria-expanded': cards ? String(!!S.cardsPick) : null, 'aria-haspopup': cards ? 'true' : null,
-        'data-dismiss-trigger': cards ? 'cards-pick' : null,
+        type: 'button', 'aria-pressed': String(pick ? pick.is(S.gameMode) : S.gameMode === x[0]),
+        'aria-expanded': pick ? String(S.gamePick === x[0]) : null, 'aria-haspopup': pick ? 'true' : null,
+        'data-dismiss-trigger': pick ? 'game-pick' : null,
         onclick: function () {
-          if (cards) { if (S.gameState === 'play') return; S.cardsPick = !S.cardsPick; render(); return; }
-          S.cardsPick = false; setGameMode(x[0]);
+          if (pick) { if (S.gameState === 'play') return; S.gamePick = S.gamePick === x[0] ? null : x[0]; render(); return; }
+          S.gamePick = null; setGameMode(x[0]);
         }
-      }, [x[1], x[2] ? el('span', { class: 'seg-badge', 'aria-hidden': 'true', text: x[2] }) : null]);
+      }, [x[1]]);
     }));
     var kids = [seg];
-    if (S.cardsPick) {
+    var open = S.gamePick && GAME_PICKS[S.gamePick];
+    if (open) {
       // окошко закрывается нажатием мимо
-      dismissible('cards-pick', function () { if (S.cardsPick) { S.cardsPick = false; render(); } });
-      kids.push(el('div', { class: 'cards-pick', role: 'menu', 'aria-label': 'Карточные игры', 'data-dismiss': 'cards-pick' }, CARD_GAMES.map(function (g) {
+      dismissible('game-pick', function () { if (S.gamePick) { S.gamePick = null; render(); } });
+      kids.push(el('div', { class: open.cls, role: 'menu', 'aria-label': open.label, 'data-dismiss': 'game-pick' }, open.list.map(function (g) {
         return el('button', { type: 'button', role: 'menuitemradio', 'aria-pressed': String(S.gameMode === g[0]),
-          onclick: function () { S.cardsPick = false; if (S.gameMode === g[0]) render(); else setGameMode(g[0]); } },
+          onclick: function () { S.gamePick = null; if (S.gameMode === g[0]) render(); else setGameMode(g[0]); } },
           [el('span', { class: 'ico', 'aria-hidden': 'true', text: g[2] }), g[1]]);
       })));
     }

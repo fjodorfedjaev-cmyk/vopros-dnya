@@ -2739,3 +2739,4 @@ body.pf-lock { overflow: hidden; }
 .board-title { font: 600 22px/1.2 var(--font-display); margin: 0; }
 /* Пять разделов «Игр» на узком телефоне: «Настольные» должно влезать */
 .game-switch button { font-size: 12px; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; }
+.solo-pick { left: 0; right: auto; }

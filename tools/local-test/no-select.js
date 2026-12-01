@@ -57,7 +57,8 @@ async function tap(p, name, exact = true) {
   if (await tap(p, /Предложить/, false)) { await check('Предложить (окно)'); await p.keyboard.press('Escape'); await p.mouse.click(5, 5); await B.sleep(500); }
   for (const t of ['Слово', 'Выбор', 'Гороскоп']) { if (await tap(p, t)) await check('Вопрос → ' + t); }
   await go('Игры'); await check('Игры → Сектор');
-  for (const t of ['Зигзаг', 'Настольные']) { if (await tap(p, t)) await check('Игры → ' + t); }
+  if (await tap(p, 'Соло')) { await check('Игры → Соло (окошко)'); if (await tap(p, 'Зигзаг')) await check('Игры → Соло → Зигзаг'); }
+  if (await tap(p, 'Настольные')) await check('Игры → Настольные');
   if (await tap(p, 'Карты')) { await check('Карты (окошко)'); }
   await B.openDurak(p); await check('Дурак: список');
   await B.openBluff(p); await check('Верю — не верю: список');
