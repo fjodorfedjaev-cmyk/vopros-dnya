@@ -223,7 +223,7 @@
   /* ----- Своя картинка на аватарке (avatars_01): путь — avatar_paths (только тех, чей профиль мне виден; блокировки внутри),
      картинка — временная ссылка хранилища на час (createSignedUrls; хранилище само проверяет видимость). Нет картинки или
      не загрузилась — обычная аватарка (смайлик или буква). Аватарки с номером человека помечены data-av. ----- */
-  var AV = { path: {}, at: {}, url: {}, want: {}, timer: null };
+  var AV = { path: {}, at: {}, url: {}, want: {}, timer: null, after: [] };
   var AV_TTL = 3600, AV_RECHECK = 10 * 60 * 1000;
   function avTag(a, uid) {
     if (!a || !uid) return a;
@@ -272,6 +272,13 @@
       var p = AV.path[u], x = p && AV.url[p];
       Array.prototype.forEach.call(document.querySelectorAll('[data-av="' + u + '"]'), function (a) { avShow(a, x && x.url ? x.url : null); });
     });
+    var wait = AV.after; AV.after = [];
+    wait.forEach(function (w) { if (uids.indexOf(w.uid) >= 0) { try { w.fn(!!AV.path[w.uid]); } catch (e) { /* ничего */ } } else AV.after.push(w); });
+  }
+  // Узнать, есть ли у человека своя картинка (сразу, если уже известно; иначе — когда придёт ответ базы)
+  function avAfter(uid, fn) {
+    if (AV.path[uid] !== undefined && Date.now() - (AV.at[uid] || 0) <= AV_RECHECK) { fn(!!AV.path[uid]); return; }
+    AV.after.push({ uid: uid, fn: fn }); avWant(uid);
   }
   function avForget(uid) { delete AV.path[uid]; delete AV.at[uid]; }
   function avHas(uid) { return !!AV.path[uid]; }
@@ -4010,7 +4017,7 @@
     stopGame(); S.board = { week: null, all: null };
     S.kd = { question: blankGame(), fill: blankGame(), poll: blankGame() }; S.pollX = null; S.kind = 'question'; S.archiveKind = 'question'; S.sug = blankSug();
     S.members = []; S.stats = []; S.group = null; S.coins = {};
-    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false; S.mod = {}; S.extra = {}; S.people = {}; S.ansVis = null; S.joinInfo = null; S.xp = null; LV.shown = 0; S.avStatus = null; AV.path = {}; AV.at = {}; AV.url = {};
+    S.view = 'today'; S.stage = 'auth'; S.authMode = 'login'; S.recovery = false; S.mod = {}; S.extra = {}; S.people = {}; S.ansVis = null; S.joinInfo = null; S.xp = null; LV.shown = 0; S.avStatus = null; AV.path = {}; AV.at = {}; AV.url = {}; AV.after = [];
     render();
   }
 
@@ -4393,7 +4400,7 @@
       refreshExtra: async function () { await loadExtra(); },
       siteUrl: siteUrl,
       // своя картинка на аватарке
-      avTag: avTag, avHas: avHas, avUrl: avUrl,
+      avTag: avTag, avHas: avHas, avUrl: avUrl, avAfter: avAfter,
       // «Позвать в игру» из компании: открыть карточную игру (durak/poker/bluff — комнаты)
       openGame: function (mode) {
         if (S.view === 'game') { if (S.gameMode !== mode) setGameMode(mode); else render(); }

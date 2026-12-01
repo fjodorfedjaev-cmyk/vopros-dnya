@@ -67,6 +67,12 @@
     av.classList.add('pf-av');
     if (A.avTag) A.avTag(av, uid);
     var hasPic = !!(A.avHas && A.avHas(uid));
+    // про картинку ещё не знали — как только узнаем и она есть, окно перерисуется (появится «Пожаловаться на аватарку»)
+    sheet._pf = [uid, info, d, loading, failed, gone];   // последние данные окна — перерисовка берёт их, а не старые
+    if (!hasPic && A.avAfter) A.avAfter(uid, function (has) {
+      var x = sheet._pf;
+      if (has && x && x[0] === uid && sheet.isConnected && !sheet.querySelector('.pf-av-btn') && sheet.querySelector('.pf-head')) draw(sheet, x[0], x[1], x[2], x[3], x[4], x[5]);
+    });
     // своя картинка — нажал, и она крупно (там же «Пожаловаться на аватарку»)
     var avEl = hasPic ? el('button', { type: 'button', class: 'pf-av-btn', 'aria-label': 'Аватарка крупно', onclick: function () { zoomAv(sheet, uid, info, d, name, color, emoji, me); } }, [av]) : av;
     var today = pick('answered_today'), streak = pick('streak');

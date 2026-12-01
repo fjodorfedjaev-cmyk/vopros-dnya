@@ -69,7 +69,7 @@ async function toProfile(p) { await p.locator('.bn-item', { hasText: 'Профи
   ok(await A.locator('.ans .ans-who', { hasText: USERS.B.name }).count() === 0, '1 A заблокировал B из мини-профиля — ответ B пропал из ленты A');
   ok(await seeAnswer(B, USERS.A.id) === 0 && await seeAnswer(A, USERS.B.id) === 0, '1 API: после блокировки ответы не видны в обе стороны');
   const duel = await api(B, `const r = await sb.rpc('duel_create', { p_opponent: a, p_stake: 10 }); return r.error ? r.error.message : 'created';`, USERS.A.id);
-  ok(duel === 'user_unavailable', '1 API: B не может вызвать A на дуэль (' + duel + ')');
+  ok(duel === 'user_unavailable' || duel === 'duels_off', '1 API: B не может вызвать A на дуэль (' + duel + '; с 01.12 дуэли выключены — duels_off)');
   const room = await api(B, `const r = await sb.rpc('durak_create', { p_stake: 10 }); return r.data || r.error.message;`);
   const join = await api(A, `const r = await sb.rpc('durak_join', { p_room: a }); return r.error ? r.error.message : 'joined';`, room);
   const listed = await api(A, `const r = await sb.rpc('durak_list'); return (r.data || []).some(x => x.id === a);`, room);
