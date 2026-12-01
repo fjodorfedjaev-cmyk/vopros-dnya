@@ -1,6 +1,6 @@
 // Опыт, уровни, рейтинг (01.12), ТОЛЬКО тестовый проект Supabase.
 // Перед запуском на тестовом проекте: company-reset.sql и «почти уровень» для B (см. README: xp_add до порога − 10).
-// B отвечает на вопрос дня → опыт растёт (+50 × множитель), окно «Уровень N! +X монет», монеты +X ровно один раз, после перезагрузки окна нет;
+// B вписывает «Слово дня» → опыт растёт (+50 × множитель), окно «Уровень N! +X монет», монеты +X ровно один раз, после перезагрузки окна нет;
 // Профиль — уровень и шкала; рейтинг среди друзей у A (своя строка выделена, «За неделю» / «За всё время»), рейтинг компании;
 // мини-профиль — «Уровень N»; прямые запросы: начислить опыт, записать журнал, поменять настройки — нельзя.
 // Запуск: node server.js &   NODE_USE_ENV_PROXY=1 TEST_SUPABASE_URL=… TEST_SUPABASE_KEY=… TS_KEY=1x00000000000000000000AA node xp-flow.js
@@ -51,8 +51,9 @@ const tab = (p, name) => p.locator('.bn-item', { hasText: name }).click();
 
   // 2. Ответ на вопрос → опыт → новый уровень → окно, монеты один раз
   await tab(B, 'Вопрос');
+  await B.click('.day-switch button:has-text("Слово")');
   await B.waitForSelector('#answer', { timeout: 15000 });
-  await B.fill('#answer', 'Ответ ради опыта');
+  await B.fill('#answer', 'опыт');
   await B.click('form button[type=submit]');
   if (await B.locator('.fr-vis-sheet').count()) await B.click('.fr-vis-opt:has-text("Все")');
   await B.waitForSelector('.lvl-sheet', { timeout: 20000 });
@@ -61,11 +62,11 @@ const tab = (p, name) => p.locator('.bn-item', { hasText: name }).click();
   const x1 = await rpcv(B, 'my_xp');
   const gained = Number(x1.xp) - Number(x0.xp);
   ok(gained >= 50 && x1.level === x0.level + 1 && new RegExp('Уровень ' + x1.level + '!').test(sheet) && sheet.includes('+' + (10 * x1.level)),
-    '2 ответ дал ' + gained + ' опыта; окно «Уровень ' + x1.level + '! +' + 10 * x1.level + '»');
+    '2 «Слово дня» дало ' + gained + ' опыта; окно «Уровень ' + x1.level + '! +' + 10 * x1.level + '»');
   await B.click('.lvl-sheet button:has-text("Отлично")');
   await sleep(2000);
   const pts1 = await api(B, `const r = await sb.rpc('my_points'); const d = Array.isArray(r.data) ? r.data[0] : r.data; return Number(d.balance);`);
-  ok(Math.round(pts1 - pts0) === 50 + 10 * x1.level, '2 монеты: +50 за ответ и +' + 10 * x1.level + ' за уровень (всего ' + Math.round(pts1 - pts0) + ')');
+  ok(Math.round(pts1 - pts0) === 50 + 10 * x1.level, '2 монеты: +50 за Слово и +' + 10 * x1.level + ' за уровень (всего ' + Math.round(pts1 - pts0) + ')');
   await B.reload(); await B.waitForSelector('.bn-item', { timeout: 25000 }); await sleep(3500);
   ok(await B.locator('.lvl-sheet').count() === 0 && (await rpcv(B, 'my_xp')).new_levels === null, '2 после «Отлично» и перезагрузки окно больше не появляется');
 

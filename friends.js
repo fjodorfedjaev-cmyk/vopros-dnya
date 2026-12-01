@@ -550,7 +550,7 @@
       } }));
       acts.append(el('button', { type: 'button', class: 'btn', text: 'Отмена', onclick: close }));
     }
-    sheet.append(
+    sheet.append.apply(sheet, [
       el('button', { type: 'button', class: 'pf-close kc-close', 'aria-label': 'Закрыть', text: '×', onclick: close }),
       el('p', { class: 'lbl', text: opt.invite ? 'Приглашение в компанию' + (p.inviter_name ? ' от ' + p.inviter_name : '') : 'Компания' }),
       el('h2', { class: 'md-title', text: p.name }),
@@ -562,7 +562,7 @@
       ]),
       acts, msg,
       window.Moderation ? el('button', { type: 'button', class: 'link quiet co-report', text: 'Пожаловаться на компанию', onclick: function () { close(); window.Moderation.report('company', p.id, p.name); } }) : null
-    );
+    ].filter(Boolean));
     ov.appendChild(sheet); document.body.appendChild(ov); document.body.classList.add('pf-lock');
   }
 

@@ -1361,13 +1361,13 @@
     ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
     var coins = el('p', { class: 'lvl-coins' });
     setText(coins, '+' + fmt(n.coins) + ' 🪙');
-    sheet.append(
+    sheet.append.apply(sheet, [
       el('div', { class: 'lvl-badge', 'aria-hidden': 'true', text: String(n.to) }),
       el('h2', { class: 'lvl-title', text: 'Уровень ' + n.to + '!' }),
       coins,
       n.to - n.from > 1 ? el('p', { class: 'muted', text: 'За уровни ' + (n.from + 1) + '–' + n.to }) : null,
       el('div', { class: 'kc-actions' }, [el('button', { type: 'button', class: 'btn primary', text: 'Отлично', onclick: close })])
-    );
+    ].filter(Boolean));
     ov.appendChild(sheet); document.body.appendChild(ov); document.body.classList.add('pf-lock');
   }
   // Профиль: уровень, шкала до следующего, опыт всего и за неделю.

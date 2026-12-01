@@ -62,11 +62,12 @@ async function companyTab(p) {
   // 1. Подвкладки и место под рейтинг
   await tab(C, 'Друзья');
   await C.waitForSelector('.fr-tabs', { timeout: 15000 });
-  const soonF = await C.locator('.fr-soon').innerText();
+  await C.waitForSelector('.rt-card', { timeout: 15000 });
+  const soonF = await C.locator('.rt-card').innerText();
   await companyTab(C);
   const soonC = await C.locator('.co-body .fr-soon').innerText();
-  ok(/Рейтинг среди друзей/.test(soonF) && /Рейтинг компании/.test(soonC) && /Скоро/i.test(soonC) && await C.locator('.co-create').count() === 1,
-    '1 «Друзья» / «Компания»: без компании — «Создать компанию»; в обеих подвкладках место под рейтинг «Скоро»');
+  ok(/Рейтинг среди друзей/.test(soonF) && /Рейтинг компании/.test(soonC) && /когда будешь в компании/i.test(soonC) && await C.locator('.co-create').count() === 1,
+    '1 «Друзья» / «Компания»: рейтинг друзей есть; без компании — «Создать компанию» и «Рейтинг компании — появится, когда будешь в компании»');
   await shot(C, '1_empty');
 
   // 2. A создаёт и переименовывает
