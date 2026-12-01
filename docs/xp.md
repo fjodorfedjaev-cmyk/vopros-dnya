@@ -15,7 +15,7 @@
 | `pack_open` | 10 | открыт пак (подарок, награда за приглашение, купленный) |
 | `market_sale` | 0,02 × цена | сделка в Лавке — **только продавцу** |
 | `game_sector` / `game_zigzag` | 0,1 × монеты | монеты за Сектор (1 за 5 очков) и Зигзаг |
-| `duel` | 0,02 × очки | дуэль в Секторе закончилась — обоим |
+| `duel` | 0 (было 0,02 × очки) | дуэли выключены с 01.12.2026 (`xp_duel_per_point = 0`); выданный раньше опыт остался |
 
 Дурак, Покер, «Верю — не верю», казино, комментарии, реакции, подарки и ручные начисления — **без опыта**.
 
@@ -61,7 +61,7 @@ update public.app_settings set value = '30'  where key = 'xp_card_open';        
 update public.app_settings set value = '10'  where key = 'xp_pack_open';         -- пак
 update public.app_settings set value = '0.02' where key = 'xp_market_per_coin';  -- Лавка, за монету цены (продавцу)
 update public.app_settings set value = '0.1' where key = 'xp_game_per_coin';     -- Сектор и Зигзаг, за монету
-update public.app_settings set value = '0.02' where key = 'xp_duel_per_point';   -- дуэль, за очко
+update public.app_settings set value = '0'   where key = 'xp_duel_per_point';    -- дуэль, за очко (дуэли выключены; было 0.02)
 update public.app_settings set value = '100' where key = 'level_step';           -- с N на N+1 нужно level_step × N
 update public.app_settings set value = '10'  where key = 'level_reward_per_level'; -- монет за уровень × номер
 update public.app_settings set value = 'true' where key = 'streak_bonus_enabled'; -- вернуть монетный бонус серии

@@ -1,5 +1,6 @@
 // Меню игр и переключатель казино (01.12), ТОЛЬКО тестовый проект Supabase.
-// PHASE=on  (app_settings.casino_enabled = 'true'): «Сектор · Зигзаг · Карты · Настольные · Казино», «Фермы» нет; «Настольные» — «Скоро»;
+// Дуэли (01.12 — выключены): в «Сектор» нет дуэлей, прямой duel_create / duel_join — «duels_off».
+// PHASE=on  (app_settings.casino_enabled = 'true'): «Соло · Карты · Настольные · Казино», «Фермы» нет; «Настольные» — «Скоро»;
 //            «Карты» → Дурак, Покер, «Верю — не верю»; Казино открывается, ставка в Дабле проходит.
 // PHASE=off (casino_enabled = 'false'): «Казино» в меню нет, старая ссылка на казино ведёт в «Сектор»; прямой запрос ставки — «casino_off»,
 //            монеты не изменились; остальное как было.
@@ -46,7 +47,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await p.click('.game-switch button:has-text("Соло")');
     await p.click('.solo-pick button:has-text("Сектор")');
     await sleep(2000);
-    ok(/Сектор/.test(solo) && /Зигзаг/.test(solo) && /Соло/.test(zz) && await p.locator('#duel-sect').count() === 1, '1 «Соло» → окошко «Сектор / Зигзаг»; Зигзаг открывается, Сектор — с дуэлями');
+    ok(/Сектор/.test(solo) && /Зигзаг/.test(solo) && /Соло/.test(zz) && await p.locator('#duel-sect').count() === 0 && await p.getByRole('button', { name: /дуэл/i }).count() === 0 && !/дуэл/i.test(await p.locator('#app').innerText()), '1 «Соло» → окошко «Сектор / Зигзаг»; Зигзаг открывается, Сектор — без дуэлей');
+    const dr = await api(`const c0 = (await sb.rpc('my_points')).data; const r1 = await sb.rpc('duel_create', { p_opponent: null, p_stake: 10 });
+      const r2 = await sb.rpc('duel_join', { p_id: 1 }); const c1 = (await sb.rpc('my_points')).data;
+      return [r1.error && r1.error.message, r2.error && r2.error.message, JSON.stringify(c0) === JSON.stringify(c1)];`);
+    ok(dr[0] === 'duels_off' && dr[1] === 'duels_off' && dr[2], '1 дуэль прямым запросом не создать и не войти — «duels_off», монеты не изменились (' + dr.join(', ') + ')');
     await p.click('.game-switch button:has-text("Настольные")');
     await sleep(800);
     ok(/Настольные/.test(startMode) && /Скоро/.test(await p.locator('.board-soon').innerText()), '2 запомненная «Ферма» открывается как «Настольные игры» — страница «Скоро»');
@@ -67,7 +72,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(labels === 'Соло · Карты · Настольные', '1 казино выключено — в меню: ' + labels);
     await p.evaluate(() => window.AppAPI.go('casino'));
     await sleep(1500);
-    ok(/Соло/.test(await p.locator('.game-switch button[aria-pressed="true"]').innerText()) && await p.locator('#duel-sect').count() === 1, '2 старая ссылка на казино ведёт в «Соло» → Сектор');
+    ok(/Соло/.test(await p.locator('.game-switch button[aria-pressed="true"]').innerText()) && await p.locator('#duel-sect').count() === 0, '2 старая ссылка на казино ведёт в «Соло» → Сектор');
     const before = await api(`const r = await sb.rpc('my_points'); return JSON.stringify(r.data);`);
     const r1 = await api(`const r = await sb.rpc('casino_double', { p_bet: 1, p_color: 'red' }); return r.error ? r.error.message : 'ПРОШЛА';`);
     const r2 = await api(`const r = await sb.rpc('casino_crash_start', { p_bet: 1, p_auto: 2 }); return r.error ? r.error.message : 'ПРОШЛА';`);

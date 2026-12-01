@@ -1,6 +1,14 @@
-# Сектор и Дуэли
+# Сектор (и выключенные дуэли)
 
-Файлы: `sector-core.js` (правила, без рисования), `game.js` (рисует по правилам из `sector-core.js`), `duel.js` (дуэли), функция `supabase/functions/duel-submit/` (сейчас v7), SQL — `supabase/sector/`, `supabase/duels/`.
+> **Дуэли выключены с 01.12.2026** (версия 20261201f): `app_settings.duels_enabled = 'false'`, `duel.js` на сайте не подключён
+> (файл лежит), у участника компании кнопки «Дуэль» нет. База отказывает в создании, входе и принятии вызова — ошибка `duels_off`
+> (`duel_create`, `duel_join`, `duel_respond` с принятием; отказаться от старого вызова можно — ставка вернётся). Опыт за дуэли — 0
+> (`xp_duel_per_point`). Таблица `sector_duels`, книга монет и `duel-submit` не тронуты. Одиночный Сектор, его монеты и опыт — как были.
+> Вернуть: `update public.app_settings set value = 'true' where key = 'duels_enabled';` + подключить `duel.js` в `index.html`
+> (+ кнопку у участника компании, см. историю `friends.js`) и `xp_duel_per_point` = `0.02`. Миграция — `supabase/duels/02_off.sql`, тест — `99_off_test.sql`.
+> Ниже — как дуэли были устроены.
+
+Файлы: `sector-core.js` (правила, без рисования), `game.js` (рисует по правилам из `sector-core.js`), `duel.js` (дуэли, не подключён), функция `supabase/functions/duel-submit/` (сейчас v7), SQL — `supabase/sector/`, `supabase/duels/`.
 
 ## Важно про код
 - `sector-core.js` лежит в двух местах: в корне и в `supabase/functions/duel-submit/sector-core.js`. Копии всегда должны совпадать — при правке менять обе и заново выкладывать `duel-submit`.

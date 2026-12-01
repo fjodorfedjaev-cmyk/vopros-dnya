@@ -268,7 +268,7 @@
     else if (m.indexOf('not authorized') >= 0 && m.indexOf('email') >= 0) text = 'На эту почту письмо сейчас не отправить. Напиши владельцу сайта.';
     else if (m.indexOf('error sending') >= 0) text = 'Не получилось отправить письмо. Попробуй чуть позже.';
     else if (m.indexOf('session missing') >= 0) text = 'Ссылка устарела. Запроси новую.';
-    else if (m.indexOf('busy_games') >= 0) text = 'Сначала выйди из игр: Дурак, Покер, «Верю — не верю» или дуэль.';
+    else if (m.indexOf('busy_games') >= 0) text = 'Сначала выйди из игр: Дурак, Покер или «Верю — не верю».';
     else if (m.indexOf('admin_account') >= 0) text = 'Аккаунт админа так удалить нельзя.';
     else if (m.indexOf('rate limit') >= 0 || m.indexOf('too many') >= 0) text = 'Слишком много попыток. Подожди немного и повтори.';
     else if (m.indexOf('signups not allowed') >= 0) text = 'Регистрация выключена в настройках Supabase.';
@@ -284,6 +284,7 @@
     else if (m.indexOf('bad_visibility') >= 0) text = 'Такую видимость выбрать нельзя.';
     else if (m.indexOf('no_company') >= 0) text = 'Ты не в компании — «Компания» выбрать нельзя.';
     else if (m.indexOf('casino_off') >= 0) text = 'Казино сейчас выключено.';
+    else if (m.indexOf('duels_off') >= 0) text = 'Дуэли в Секторе выключены.';
     else if (m.indexOf('invite_required') >= 0) text = 'Нужно приглашение: личная ссылка от участника.';
     else if (m.indexOf('invite_not_found') >= 0) text = 'Приглашение не работает: ссылку поменяли или она с ошибкой. Попроси новую.';
     else if (m.indexOf('invite_self') >= 0) text = 'Себя пригласить нельзя.';
@@ -570,7 +571,7 @@
     close();
   }
 
-  // Временные окошки на всём сайте (комментарии под ответом, правка ответа, «Новая комната», «Новая дуэль»,
+  // Временные окошки на всём сайте (комментарии под ответом, правка ответа, «Новая комната»,
   // предупреждение «Выйти»…) закрываются нажатием в любое место мимо них — как во многих приложениях.
   // Окошко помечено data-dismiss="ключ"; кнопка, которая его открывает и закрывает, — data-dismiss-trigger="ключ"
   // (её нажатие — не «мимо»). Как закрыть, сообщает dismissible(ключ, функция); функция сама решает, можно ли
@@ -2932,7 +2933,7 @@
     };
   }
 
-  // Во вкладке «Игры» разделы: «Соло» (Сектор с дуэлями и Зигзаг), «Карты», «Настольные» (board.js, пока «Скоро») и «Казино».
+  // Во вкладке «Игры» разделы: «Соло» (Сектор и Зигзаг; дуэли выключены — duel.js не подключён), «Карты», «Настольные» (board.js, пока «Скоро») и «Казино».
   // «Казино» можно выключить целиком: app_settings.casino_enabled (сайт узнаёт из my_profile_extra → flags.casino).
   // «Ферма» спрятана (данные целы, farm.js не подключён). Выбор раздела запоминается на этом телефоне.
   // «Карты» открывает окошко с карточными играми: «Китайский дурак», «Покер» и «Верю — не верю».
@@ -3759,7 +3760,7 @@
     var modBits = [];
     if (mod.restricted) modBits.push(el('div', { class: 'card restricted-note' }, [
       el('b', { text: 'Аккаунт ограничен модератором' }),
-      el('p', { text: 'Пока можно смотреть и играть. Твои ответы видишь только ты и модератор; комментарии, «Свой вопрос», смена имени и создание комнат и дуэлей — недоступны.' })
+      el('p', { text: 'Пока можно смотреть и играть. Твои ответы видишь только ты и модератор; комментарии, «Свой вопрос», смена имени и создание комнат — недоступны.' })
     ]));
     if (mod.moderator) modBits.push(el('button', { type: 'button', class: 'btn mod-link', text: 'Модерация: жалобы и решения', onclick: function () { go('mod'); } }));
     var ex = S.extra || {};
@@ -4142,7 +4143,7 @@
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* ничего */ }
     if (tab === 'market') { if (window.Collection && window.Collection.setMode) window.Collection.setMode('market'); tab = 'cards'; }
     if (tab === 'suggest') { S.sug.from = 'today'; S.sug.pickPending = true; if (tab !== S.view) go('suggest'); return; }
-    if (tab === 'duel') {
+    if (tab === 'duel') {   // старые ссылки из уведомлений о дуэлях — просто открыть Сектор
       S.gameMode = 'sector'; try { localStorage.setItem('game-mode', 'sector'); } catch (e) { /* ничего */ }
       if (S.view === 'game') { render(); if (window.Duels) window.Duels.enter(); return; }
       tab = 'game';
@@ -4201,7 +4202,7 @@
     window.AppAPI = {
       sb: function () { return sb; }, el: el, toast: toast, plural: plural, fmt: fmt,
       balance: balance, setBalance: setBalance, loadPoints: loadPoints, avatar: avatar,
-      // для дуэлей
+      // для дуэлей (выключены) и карточных игр
       me: function () { return S.userId; }, members: function () { return S.members || []; },
       setGameState: function (st) { S.gameState = st; }, rerender: function () { render(); },
       dismissible: dismissible,  // временное окошко закрывается нажатием мимо (см. onOutsideClick)
@@ -4210,7 +4211,7 @@
       extra: function () { return S.extra || {}; }, extraSet: function (o) { S.extra = Object.assign(S.extra || {}, o); },
       refreshExtra: async function () { await loadExtra(); },
       siteUrl: siteUrl,
-      // «Позвать в игру» из компании: открыть игру (sector — дуэли, durak/poker/bluff — комнаты)
+      // «Позвать в игру» из компании: открыть карточную игру (durak/poker/bluff — комнаты)
       openGame: function (mode) {
         if (S.view === 'game') { if (S.gameMode !== mode) setGameMode(mode); else render(); }
         else { S.gameMode = mode; try { localStorage.setItem('game-mode', mode); } catch (e) { /* ничего */ } go('game'); }

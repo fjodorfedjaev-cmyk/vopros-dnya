@@ -393,7 +393,6 @@
       var rmsg = el('span', { class: 'msg' });
       var acts = el('div', { class: 'fr-acts' });
       if (m.user_id !== me) {
-        acts.append(el('button', { type: 'button', class: 'btn', text: 'Дуэль', title: 'Вызвать на дуэль в Секторе', onclick: function () { duelWith(m.user_id); } }));
         if (co.is_owner) acts.append(actBtn('Исключить', 'quiet-btn', function () {
           if (!window.confirm('Исключить ' + (m.name || '') + ' из компании? Ответы этого человека с видимостью «Компания» станут «Только я».')) return Promise.reject(null);
           return rpc('company_kick', { p_user: m.user_id });
@@ -409,7 +408,7 @@
     // Позвать в игру
     kids.push(el('div', { class: 'card stack co-play' }, [
       el('h3', { class: 'md-sub', text: 'Позвать в игру' }),
-      el('p', { class: 'muted', text: 'Дуэль в Секторе — кнопка «Дуэль» у участника. Карточные игры — открой комнату, участники увидят её в списке комнат.' }),
+      el('p', { class: 'muted', text: 'Открой комнату в карточной игре — участники компании увидят её в списке комнат и смогут сесть за стол.' }),
       el('div', { class: 'row co-play-acts' }, [
         el('button', { type: 'button', class: 'btn', text: 'Дурак', onclick: function () { A.openGame('durak'); } }),
         el('button', { type: 'button', class: 'btn', text: 'Покер', onclick: function () { A.openGame('poker'); } }),
@@ -494,12 +493,6 @@
       if (F.coNext) kids.push(el('button', { type: 'button', class: 'btn', text: 'Показать ещё', onclick: function (ev) { ev.currentTarget.disabled = true; loadAnswers(box, true); } }));
       box.replaceChildren.apply(box, kids);
     } catch (e) { var m = el('p', { class: 'msg' }); A.showError(m, e); box.replaceChildren(el('h3', { class: 'md-sub', text: 'Ответы участников' }), m); }
-  }
-
-  function duelWith(uid) {
-    if (window.Duels && window.Duels.prefill) window.Duels.prefill(uid);
-    A.openGame('sector');
-    setTimeout(function () { var s = document.getElementById('duel-sect'); if (s) s.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 400);
   }
 
   /* ----- экран вступления: по ссылке и по приглашению ----- */

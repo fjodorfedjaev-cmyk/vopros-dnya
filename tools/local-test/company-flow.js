@@ -3,7 +3,7 @@
 // A создаёт компанию, переименовывает, зовёт друга C из списка → C видит приглашение во «Друзьях», экран с предупреждением, «Вступить»;
 // ответ A «Компания»: C видит, D (друг, но не в компании) и B — нет; D вступает по ссылке — видит прошлый ответ только после вступления;
 // смена ссылки — старая не работает; B жалуется на компанию с экрана вступления → модератор «Переименовать» (в журнале);
-// «Позвать в игру» (Дурак, дуэль), мини-профиль, «Компания» в выборе видимости только у участника; владелец A вышел — владелец C;
+// «Позвать в игру» (Дурак; кнопки «Дуэль» нет), мини-профиль, «Компания» в выборе видимости только у участника; владелец A вышел — владелец C;
 // C исключает D; C выходит последним — компании нет; ответы «Компания» у всех стали «Только я».
 // Запуск: node server.js &   NODE_USE_ENV_PROXY=1 TEST_SUPABASE_URL=… TEST_SUPABASE_KEY=… TS_KEY=1x00000000000000000000AA node company-flow.js
 const { chromium } = require('playwright');
@@ -188,11 +188,10 @@ async function companyTab(p) {
   const durak = await C.locator('.game-switch button[aria-pressed="true"]').innerText().catch(() => '');
   ok(/Карты|Дурак/.test(durak) || await C.locator('text=Новая комната').count() > 0, '8 «Позвать в игру» → Дурак: открылся список комнат');
   await companyTab(C);
-  await C.locator('.fr-row', { hasText: U.A.name }).locator('button:has-text("Дуэль")').click();
-  await C.waitForSelector('#duel-sect .duel-form', { timeout: 15000 });
-  const chip = await C.locator('.duel-chip[aria-pressed="true"]').innerText();
-  ok(chip.includes(U.A.name), '8 «Дуэль» у участника → Сектор, форма вызова с выбранным A');
-  await shot(C, '8_duel');
+  ok(await C.locator('.co-body button:has-text("Дуэль")').count() === 0 && !/дуэл/i.test(await C.locator('.co-body').innerText()),
+    '8 в компании нет кнопки «Дуэль» и слов про дуэли (дуэли выключены)');
+  await C.locator('.co-play').scrollIntoViewIfNeeded();
+  await shot(C, '8_play');
   await companyTab(C);
   await C.locator('.co-body .fr-row .fr-who', { hasText: U.D.name }).first().click();
   await C.waitForSelector('.pf-name', { timeout: 10000 });
