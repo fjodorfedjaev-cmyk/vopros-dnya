@@ -2689,3 +2689,29 @@ body.pf-lock { overflow: hidden; }
 .vis-card { gap: 6px; }
 .vis-card p { margin: 0; }
 .game-switch button { padding-left: 2px; padding-right: 2px; font-size: 13px; min-width: 0; flex-direction: column; line-height: 1.1; }
+
+/* ===== Компания (подвкладка «Компания» во вкладке «Друзья») ===== */
+.fr-soon { display: flex; align-items: center; justify-content: space-between; gap: 12px; opacity: 0.75; }
+.fr-soon-tag { font: 600 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted);
+  border: 1px dashed var(--line); border-radius: 8px; padding: 3px 8px; }
+.fr-co-note { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; width: 100%;
+  border: 1px solid var(--accent); color: var(--ink); cursor: pointer; }
+.co-body { display: flex; flex-direction: column; gap: 12px; }
+.co-title { display: flex; flex-direction: column; gap: 2px; }
+.co-name { font: 600 22px/1.2 var(--font-display); margin: 0; overflow-wrap: anywhere; }
+.co-owner-acts, .co-link-acts, .co-play-acts { gap: 8px; flex-wrap: wrap; }
+.co-link { display: block; font: 13px var(--font-mono); background: var(--soft); border-radius: 8px; padding: 8px 10px;
+  overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.co-owner { margin-left: 6px; font-size: 12px; color: var(--accent); border: 1px solid var(--accent); border-radius: 6px; padding: 0 5px; }
+.co-inv-head { justify-content: space-between; align-items: center; }
+.co-inv .fr-name { white-space: normal; }
+.co-ans { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--line); }
+.co-ans:first-of-type { border-top: 0; }
+.co-ans-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.co-ans-h .muted { font-size: 13px; }
+.co-ans-q { font-size: 13px; margin: 0; }
+.co-ans-b { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.co-leave { align-items: flex-start; }
+.co-warn { border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; background: rgba(242, 120, 44, 0.08); }
+.co-warn p { margin: 4px 0 0; }
+.co-report { align-self: center; margin-top: 4px; }

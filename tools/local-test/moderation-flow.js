@@ -49,7 +49,7 @@ async function toProfile(p) { await p.locator('.bn-item', { hasText: 'Профи
 
   // Подготовка: A и B отвечают на вопрос дня (прямо через API своим токеном)
   const answer = (p, body) => api(p, `const q = await sb.rpc('ensure_today_question'); const d = (Array.isArray(q.data) ? q.data[0] : q.data).q_day;
-     const r = await sb.from('answers').upsert({ user_id: (await sb.auth.getUser()).data.user.id, day: d, kind: 'question', body: a, updated_at: new Date().toISOString() }, { onConflict: 'user_id,day,kind' });
+     const r = await sb.from('answers').upsert({ user_id: (await sb.auth.getUser()).data.user.id, day: d, kind: 'question', body: a, visibility: 'all', updated_at: new Date().toISOString() }, { onConflict: 'user_id,day,kind' });
      return { day: d, err: r.error && r.error.message };`, body);
   const dA = await answer(A, 'Ответ A для проверки модерации'); await answer(B, 'Ответ B для проверки модерации');
   const seeAnswer = (p, uid) => api(p, `const r = await sb.from('answers').select('id, body').eq('user_id', a.uid).eq('day', a.day).eq('kind', 'question'); return (r.data || []).length;`, { uid, day: dA.day });

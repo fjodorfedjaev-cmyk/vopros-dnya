@@ -443,5 +443,7 @@
 
   // Помощники сайта (window.AppAPI) берём при первом же вызове: вкладка рисуется раньше, чем вызывается enter().
   function withApi(f) { return function () { if (!A) A = window.AppAPI; return f.apply(null, arguments); }; }
-  window.Duels = { section: withApi(section), screen: withApi(screen), isOpen: isOpen, enter: enter, leave: leave, open: withApi(openDuel), init: function () { A = window.AppAPI; } };
+  // «Позвать в игру» (компания, друзья): открыть форму «Новая дуэль» с выбранным человеком.
+  function prefill(uid) { D.form = true; D.opp = uid || null; }
+  window.Duels = { prefill: prefill, section: withApi(section), screen: withApi(screen), isOpen: isOpen, enter: enter, leave: leave, open: withApi(openDuel), init: function () { A = window.AppAPI; } };
 })();

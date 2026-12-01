@@ -6,8 +6,8 @@
   var A = null;
   var REASONS = [['spam', 'Спам'], ['abuse', 'Оскорбления или травля'], ['nsfw', 'Неприличное'], ['personal', 'Личные данные'], ['other', 'Другое']];
   var REASON = {}; REASONS.forEach(function (r) { REASON[r[0]] = r[1]; });
-  var KIND = { answer: 'Ответ', comment: 'Комментарий', profile: 'Профиль' };
-  var ACTION = { dismiss: 'Отклонено', hide: 'Скрыто', unhide: 'Возвращено', warn: 'Предупреждение', restrict: 'Ограничен', unrestrict: 'Ограничение снято' };
+  var KIND = { answer: 'Ответ', comment: 'Комментарий', profile: 'Профиль', company: 'Компания' };
+  var ACTION = { dismiss: 'Отклонено', hide: 'Скрыто', unhide: 'Возвращено', warn: 'Предупреждение', restrict: 'Ограничен', unrestrict: 'Ограничение снято', company_rename: 'Компания переименована', company_dissolve: 'Компания распущена' };
   var WARN_DEFAULT = 'Твой ответ или комментарий нарушает правила. Пожалуйста, будь аккуратнее.';
   var fmtTime = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -208,8 +208,11 @@
   function reportCard(r, tab, reload) {
     var me = A.me();
     var snap = r.snapshot || {}, cur = r.current || null;
-    var snapText = r.target_kind === 'profile' ? ((snap.avatar ? snap.avatar + ' ' : '') + (snap.name || '')) : (snap.body || '');
-    var curText = !cur ? null : r.target_kind === 'profile' ? ((cur.avatar ? cur.avatar + ' ' : '') + (cur.name || '')) : cur.body;
+    var isCo = r.target_kind === 'company';
+    var coText = function (x) { return (x.name || '') + (x.members != null ? ' · участников: ' + x.members : '') + (x.owner_name ? ' · владелец: ' + x.owner_name : ''); };
+    var snapText = isCo ? coText(snap) : r.target_kind === 'profile' ? ((snap.avatar ? snap.avatar + ' ' : '') + (snap.name || '')) : (snap.body || '');
+    if (isCo && cur && cur.exists === false) cur = null;
+    var curText = !cur ? null : isCo ? coText(cur) : r.target_kind === 'profile' ? ((cur.avatar ? cur.avatar + ' ' : '') + (cur.name || '')) : cur.body;
     var kids = [
       el('div', { class: 'md-head' }, [
         el('span', { class: 'md-kind', text: KIND[r.target_kind] || r.target_kind }),
@@ -217,15 +220,15 @@
         el('span', { class: 'muted md-when', text: when(r.created_at) })
       ]),
       el('p', { class: 'md-who' }, [
-        el('span', { class: 'muted', text: 'На кого: ' }), el('b', { text: r.target_name || 'нет' }),
+        el('span', { class: 'muted', text: isCo ? 'Владелец: ' : 'На кого: ' }), el('b', { text: r.target_name || 'нет' }),
         r.target_deleted ? el('span', { class: 'md-flag', text: 'удалён' }) : null,
         r.target_restricted ? el('span', { class: 'md-flag', text: 'ограничен' }) : null
       ]),
       el('p', { class: 'md-who' }, [el('span', { class: 'muted', text: 'Пожаловался: ' }), el('span', { text: r.reporter_name || '—' })]),
       r.note ? textBlock('Пояснение', r.note) : null,
-      textBlock(r.target_kind === 'profile' ? 'Профиль на момент жалобы' : 'Текст на момент жалобы', snapText || '—'),
+      textBlock(isCo ? 'Компания на момент жалобы' : r.target_kind === 'profile' ? 'Профиль на момент жалобы' : 'Текст на момент жалобы', snapText || '—'),
       cur && curText !== snapText ? textBlock('Сейчас', curText || '—') : null,
-      !cur && r.target_kind !== 'profile' ? el('p', { class: 'muted', text: 'Сейчас: удалено автором.' }) : null,
+      !cur && r.target_kind !== 'profile' ? el('p', { class: 'muted', text: isCo ? 'Сейчас: компании больше нет.' : 'Сейчас: удалено автором.' }) : null,
       cur && cur.hidden ? el('p', { class: 'md-flag-line', text: cur.hidden_reason === 'restricted' ? 'Скрыт: автор ограничен' : 'Скрыт модератором' }) : null,
       r.reports_on_target > 1 ? el('p', { class: 'muted', text: 'Жалоб на это всего: ' + r.reports_on_target }) : null
     ];
@@ -234,7 +237,7 @@
       var note = el('input', { type: 'text', class: 'md-dnote', maxlength: 500, placeholder: 'Примечание к решению (для журнала)' });
       var warnBox = el('div', { class: 'md-warnbox', hidden: true });
       var warnText = el('textarea', { rows: 3, maxlength: 500 });
-      warnText.value = WARN_DEFAULT;
+      warnText.value = isCo ? 'Название или поведение твоей компании нарушает правила. Пожалуйста, будь аккуратнее.' : WARN_DEFAULT;
       async function decide(action, message) {
         Array.prototype.forEach.call(card.querySelectorAll('button'), function (b) { b.disabled = true; });
         try {
@@ -252,7 +255,11 @@
       var gone = r.target_deleted || !r.target_user;
       kids.push(note, el('div', { class: 'md-actions' }, [
         el('button', { type: 'button', class: 'btn', text: 'Отклонить', onclick: function () { decide('dismiss'); } }),
-        r.target_kind !== 'profile' && cur && !cur.hidden ? el('button', { type: 'button', class: 'btn', text: 'Скрыть', onclick: function () { decide('hide'); } }) : null,
+        !isCo && r.target_kind !== 'profile' && cur && !cur.hidden ? el('button', { type: 'button', class: 'btn', text: 'Скрыть', onclick: function () { decide('hide'); } }) : null,
+        isCo && cur ? el('button', { type: 'button', class: 'btn', text: 'Переименовать', title: 'Название станет «Компания №…»', onclick: function () { decide('company_rename'); } }) : null,
+        isCo && cur ? el('button', { type: 'button', class: 'btn danger', text: 'Распустить', onclick: function () {
+          if (window.confirm('Распустить компанию «' + (cur.name || '') + '»? Все выйдут, их ответы «Компания» станут «Только я».')) decide('company_dissolve');
+        } }) : null,
         self || gone ? null : el('button', { type: 'button', class: 'btn', text: 'Предупредить', onclick: function () { warnBox.hidden = !warnBox.hidden; } }),
         self || gone || r.target_restricted ? null : el('button', { type: 'button', class: 'btn danger', text: 'Ограничить аккаунт', onclick: function () { decide('restrict'); } })
       ]), warnBox);
@@ -264,7 +271,7 @@
         el('span', { class: 'muted', text: ' · ' + (r.resolved_by_name || '') + ' · ' + when(r.resolved_at) }),
         d.note ? el('span', { text: ' · ' + d.note }) : null
       ]));
-      if (cur && cur.hidden && r.target_kind !== 'profile') {
+      if (cur && cur.hidden && r.target_kind !== 'profile' && !isCo) {
         kids.push(el('div', { class: 'md-actions' }, [el('button', { type: 'button', class: 'btn', text: 'Вернуть (показать всем)', onclick: async function (ev) {
           ev.currentTarget.disabled = true;
           try { await rpc('mod_unhide', { p_kind: r.target_kind, p_id: r.target_id, p_note: null }); A.toast('Возвращено'); reload(); }

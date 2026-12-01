@@ -28,6 +28,19 @@
       error: h.get('error_code') || q.get('error_code') || h.get('error') || q.get('error')
     };
   })();
+  // Ссылка «вступить в компанию» (?company=код): запоминаем до входа/регистрации, открываем после.
+  (function () {
+    var c = null;
+    try { c = new URLSearchParams(location.search).get('company'); } catch (e) { return; }
+    if (!c || !/^[0-9a-f]{16}$/.test(c)) return;
+    try { localStorage.setItem('pending-company', c); } catch (e) { /* ничего */ }
+    try { var u = new URL(location.href); u.searchParams.delete('company'); history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { /* ничего */ }
+  })();
+  function openPendingCompany() {
+    var c = null;
+    try { c = localStorage.getItem('pending-company'); localStorage.removeItem('pending-company'); } catch (e) { return; }
+    if (c && window.Friends && window.Friends.openJoin) window.Friends.openJoin(c);
+  }
   function cleanAuthUrl() {
     if (!AUTH_URL.kind && !AUTH_URL.error && !AUTH_URL.type) return;
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* ничего */ }
@@ -255,6 +268,20 @@
     else if (m.indexOf('search_limit') >= 0) text = 'Слишком много поисков. Попробуй через час.';
     else if (m.indexOf('search_format') >= 0) text = 'Нужен номер: «Имя#123456» или «#123456».';
     else if (m.indexOf('bad_visibility') >= 0) text = 'Такую видимость выбрать нельзя.';
+    else if (m.indexOf('no_company') >= 0) text = 'Ты не в компании — «Компания» выбрать нельзя.';
+    else if (m.indexOf('company_name') >= 0) text = 'Название — от 2 до 40 символов.';
+    else if (m.indexOf('already_in_company') >= 0) text = 'Ты уже в компании. Чтобы вступить в другую, сначала выйди из своей.';
+    else if (m.indexOf('already_member') >= 0) text = 'Этот человек уже в компании.';
+    else if (m.indexOf('company_full') >= 0) text = 'В компании уже 20 человек — это максимум.';
+    else if (m.indexOf('company_not_found') >= 0) text = 'Ссылка не работает: компании нет или владелец поменял ссылку.';
+    else if (m.indexOf('company_create_limit') >= 0) text = 'Сегодня уже создано 3 компании — это максимум. Завтра можно снова.';
+    else if (m.indexOf('company_invite_limit') >= 0) text = 'Сегодня уже 20 приглашений — это максимум. Завтра можно снова.';
+    else if (m.indexOf('code_limit') >= 0) text = 'Слишком много проверок ссылок за час. Попробуй позже.';
+    else if (m.indexOf('not_owner') >= 0) text = 'Это может только владелец компании.';
+    else if (m.indexOf('not_friends') >= 0) text = 'Позвать в компанию можно только друга.';
+    else if (m.indexOf('invite_gone') >= 0) text = 'Приглашение уже недействительно.';
+    else if (m.indexOf('not_in_company') >= 0) text = 'Этого человека уже нет в компании.';
+    else if (m.indexOf('company_self') >= 0) text = 'С собой так нельзя.';
     else if (m.indexOf('report_limit') >= 0) text = 'Сегодня уже 10 жалоб — это максимум. Завтра можно снова.';
     else if (m.indexOf('report_duplicate') >= 0) text = 'Ты уже жаловался на это. Мы посмотрим.';
     else if (m.indexOf('report_self') >= 0) text = 'На себя пожаловаться нельзя.';
@@ -1104,6 +1131,7 @@
       if (seq !== S.loadSeq) return;
       S.stage = 'app'; S.view = 'today'; S.kind = 'question'; render();
       openTabFromLink();
+      openPendingCompany();
       maybeShowInstallHint();
       refreshPushState(true).then(maybeShowPushHint);
       refreshSugBadge();
@@ -2675,7 +2703,7 @@
       var list = el('ul', { class: 'list' });
       var lastF = null;
       others.forEach(function (a, i) {
-        if (hasF && hasO && lastF !== !!a.is_friend) { list.appendChild(el('li', { class: 'feed-sep', text: a.is_friend ? 'Друзья' : 'Остальные' })); lastF = !!a.is_friend; }
+        if (hasF && hasO && lastF !== !!a.is_friend) { list.appendChild(el('li', { class: 'feed-sep', text: a.is_friend ? ((S.extra && S.extra.company) ? 'Друзья и компания' : 'Друзья') : 'Остальные' })); lastF = !!a.is_friend; }
         var li = ansCard(a, false);
         if (reveal) { li.classList.add('rise'); li.style.setProperty('--i', i); }
         list.appendChild(li);
@@ -4010,6 +4038,13 @@
       // модерация (moderation.js)
       showMsg: showMsg, showError: showError, mod: function () { return S.mod || {}; },
       extra: function () { return S.extra || {}; }, extraSet: function (o) { S.extra = Object.assign(S.extra || {}, o); },
+      refreshExtra: async function () { await loadExtra(); },
+      siteUrl: siteUrl,
+      // «Позвать в игру» из компании: открыть игру (sector — дуэли, durak/poker/bluff — комнаты)
+      openGame: function (mode) {
+        if (S.view === 'game') { if (S.gameMode !== mode) setGameMode(mode); else render(); }
+        else { S.gameMode = mode; try { localStorage.setItem('game-mode', mode); } catch (e) { /* ничего */ } go('game'); }
+      },
       profileName: function () { return (S.profile && S.profile.display_name) || ''; },
       reloadDay: async function () { try { if (S.stage === 'app') await loadDay(); } catch (e) { /* тихо */ } render(); },
       // мини-профиль (people.js)
