@@ -85,7 +85,11 @@
       // меню у нижней строки не должно прятаться под нижним меню сайта — докрутить, чтобы было видно целиком
       var nav = document.querySelector('.bottom-nav'), r = menu.getBoundingClientRect();
       var bottomLimit = window.innerHeight - (nav && getComputedStyle(nav).display !== 'none' ? nav.getBoundingClientRect().height : 0) - 8;
-      if (r.bottom > bottomLimit && !wrap.closest('.fr-sheet')) window.scrollBy({ top: r.bottom - bottomLimit, behavior: 'smooth' });
+      if (r.bottom > bottomLimit) {
+        var btnTop = btn.getBoundingClientRect().top, topLimit = 8;
+        if (btnTop - r.height - 4 >= topLimit) menu.classList.add('up');                       // места сверху хватает — открыть вверх
+        else if (!wrap.closest('.fr-sheet')) window.scrollBy(0, r.bottom - bottomLimit);         // иначе — докрутить
+      }
     });
     btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false');
     wrap.appendChild(btn);

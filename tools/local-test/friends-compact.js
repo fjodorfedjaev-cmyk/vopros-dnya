@@ -74,14 +74,15 @@ const shot = (p, n) => p.screenshot({ path: __dirname + '/shots/frc_' + n + '.pn
   await B.click('.fr-search .fr-row button:has-text("Добавить в друзья")');
   await B.waitForSelector('.fr-reqs .lbl:has-text("Отправленные")', { timeout: 10000 });
   const reqB = await B.locator('.fr-reqs').innerText();
-  ok(/Заявки в друзья/.test(reqB) && /Отправленные · 1/.test(reqB) && await B.locator('.fr-reqs button:has-text("Отменить")').count() === 1, '2 «Заявки в друзья» → «Отправленные · 1» с «Отменить» (бывший «Я позвал»)');
+  ok(/Заявки в друзья/i.test(reqB) && /Отправленные · 1/i.test(reqB) && await B.locator('.fr-reqs button:has-text("Отменить")').count() === 1, '2 «Заявки в друзья» → «Отправленные · 1» с «Отменить» (бывший «Я позвал»)');
 
   // 3. C принимает
   await friendsTab(C);
   const cnt = await C.locator('.fr-reqs .fr-count').innerText();
-  ok(cnt === '1' && await C.locator('.fr-reqs .fr-count.on').count() === 1 && /Входящие/.test(await C.locator('.fr-reqs').innerText()), '3 у C «Заявки в друзья» со счётчиком 1, «Входящие»');
+  ok(cnt === '1' && await C.locator('.fr-reqs .fr-count.on').count() === 1 && /Входящие/i.test(await C.locator('.fr-reqs').innerText()), '3 у C «Заявки в друзья» со счётчиком 1, «Входящие»');
   await C.click('.fr-reqs button:has-text("Принять")');
   await C.waitForSelector('.fr-sect:has-text("Мои друзья") .fr-row:has-text("Друг Б")', { timeout: 10000 });
+  await sleep(2500);   // после «Принять» вкладка перерисовывается (обновление дня)
   const rowB = await C.locator('.fr-sect:has-text("Мои друзья") .fr-row:has-text("Друг Б")').innerText();
   ok(/#\d{6}/.test(rowB) && /ур\. \d+/.test(rowB) && !/Удалить/.test(rowB), '3 «Принять» → в «Моих друзьях» B: имя, ID, уровень; «Удалить» на виду нет');
 
@@ -154,13 +155,15 @@ const shot = (p, n) => p.screenshot({ path: __dirname + '/shots/frc_' + n + '.pn
     await friendsTab(P);
     const l1 = await layout(P);
     await P.locator('.fr-sect:has-text("Мои друзья") .fr-more .fr-ibtn').last().click(); await sleep(600);
-    const mv = await P.evaluate(() => { const m = document.querySelector('.fr-menu').getBoundingClientRect(), n = document.querySelector('.bottom-nav').getBoundingClientRect(); return m.bottom <= n.top + 1 && m.right <= window.innerWidth; });
+    const mvd = await P.evaluate(() => { const m = document.querySelector('.fr-menu').getBoundingClientRect(), n = document.querySelector('.bottom-nav').getBoundingClientRect(); return { mb: Math.round(m.bottom), nt: Math.round(n.top), mr: Math.round(m.right), w: window.innerWidth }; });
+    const mv = mvd.mb <= mvd.nt + 1 && mvd.mr <= mvd.w;
+    if (!mv) console.log('меню', JSON.stringify(mvd));
     await P.keyboard.press('Escape');
     await shot(P, 'friends_' + w);
     await P.click('.fr-tabs button:has-text("Компания")'); await P.waitForSelector('.co-intro, .co-head', { timeout: 15000 }); await sleep(600);
     const l2 = await layout(P);
     await shot(P, 'company_' + w);
-    ok(!l1.wide && !l2.wide && !l1.small.length && !l2.small.length && mv, w + ' px: нет прокрутки вбок, кнопки ≥ 40 px' + (l1.small.concat(l2.small).length ? ' (мелкие: ' + l1.small.concat(l2.small).join(', ') + ')' : '') + ', меню друга не уходит под нижнее меню');
+    ok(!l1.wide && !l2.wide && !l1.small.length && !l2.small.length && mv, w + ' px: нет прокрутки вбок, кнопки ≥ 40 px' + (l1.small.concat(l2.small).length ? ' (мелкие: ' + l1.small.concat(l2.small).join(', ') + ')' : '') + ', меню друга не уходит под нижнее меню' + ' [вбок ' + l1.wide + '/' + l2.wide + ', меню ' + JSON.stringify(mv) + ']');
     await P.context().close();
   }
   // с компанией (A — владелец), раскладка и меню компании

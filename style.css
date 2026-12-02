@@ -2960,3 +2960,4 @@ body.pf-lock { overflow: hidden; }
 .co-rename[hidden] { display: none; }
 .co-start .btn { padding: 8px 10px; font-size: 14px; white-space: nowrap; }
 .fr-menu { z-index: 40; }
+.fr-menu.up { top: auto; bottom: 46px; }
