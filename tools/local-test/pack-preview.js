@@ -44,7 +44,7 @@ async function tapThrough(p) {
   const realCount = (await p.locator('.ka-count').textContent()).trim();
   await p.locator('.bn-item', { hasText: 'Профиль' }).click();
   await p.locator('.adm-link').click();
-  await p.getByRole('button', { name: 'Открыть проверку паков' }).click();
+  await p.locator('.adm-tab', { hasText: 'Паки' }).click(); await p.getByRole('button', { name: 'Открыть проверку паков' }).click();
   await p.waitForSelector('section.kpv', { timeout: 8000 });
   await B.sleep(500);
   await shot(p, 'pv_start');
@@ -66,8 +66,8 @@ async function tapThrough(p) {
   await tapThrough(p);
   await B.sleep(800);
   await shot(p, 'pv_result');
-  ok('открытие в проверке: номер сверх тиража, «Открыть ещё пак · осталось 2», без «На витрину»',
-    /из пака · №\d+\/\d+, сверх тиража/.test(await p.locator('.kr-result .kr-sub').first().textContent())
+  ok('открытие в проверке: «из пака» без номера, «Открыть ещё пак · осталось 2», без «На витрину»',
+    /из пака/.test(await p.locator('.kr-result .kr-sub').first().textContent()) && !/№/.test(await p.locator('.kr-result .kr-sub').first().textContent())
     && (await p.locator('.kr-again').textContent()).includes('осталось 2') && !(await p.getByRole('button', { name: 'На витрину' }).count()));
   const got = await p.locator('.kr-front .kc-name').textContent();
   await p.getByRole('button', { name: 'В коллекцию' }).click();

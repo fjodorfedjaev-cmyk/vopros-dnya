@@ -41,14 +41,24 @@
   function xBtn(close) { return el('button', { type: 'button', class: 'pf-close kc-close', 'aria-label': 'Закрыть', text: '×', onclick: close }); }
 
   /* ----- Жалоба ----- */
-  function report(kind, id, name) {
+  // opts.avatar — у человека своя картинка: в жалобе на человека сначала выбор «Поведение или профиль» / «Аватарка»
+  // (жалоба на аватарку — вид 'avatar', как раньше); opts.pick — что выбрано сразу ('avatar' — из окна с картинкой крупно).
+  function report(kind, id, name, opts) {
     api();
+    opts = opts || {};
     overlay('Пожаловаться', function (sheet, close) {
       var reason = null;
+      var what = kind === 'profile' && opts.avatar && opts.pick === 'avatar' ? 'avatar' : kind;
+      var pickWhat = kind === 'profile' && opts.avatar ? el('div', { class: 'segment md-what', role: 'radiogroup', 'aria-label': 'На что жалоба' }, [['profile', 'Поведение или профиль'], ['avatar', 'Аватарка']].map(function (x) {
+        return el('button', { type: 'button', role: 'radio', 'aria-pressed': String(what === x[0]), 'aria-checked': String(what === x[0]), text: x[1], onclick: function (ev) {
+          what = x[0];
+          Array.prototype.forEach.call(ev.currentTarget.parentNode.children, function (b) { var on = b === ev.currentTarget; b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-checked', String(on)); });
+        } });
+      })) : null;
       var msg = el('p', { class: 'msg', role: 'status' });
       var note = el('textarea', { id: 'rep-note', class: 'md-note', maxlength: 300, rows: 3, placeholder: 'Пояснение — необязательно' });
       var send = el('button', { type: 'button', class: 'btn primary', text: 'Отправить', disabled: true });
-      var opts = REASONS.map(function (r) {
+      var choices = REASONS.map(function (r) {
         var inp = el('input', { type: 'radio', name: 'rep-reason', value: r[0] });
         inp.addEventListener('change', function () { reason = r[0]; send.disabled = false; });
         return el('label', { class: 'check-row md-reason' }, [inp, el('span', { text: r[1] })]);
@@ -58,7 +68,7 @@
         send.disabled = true;
         A.showMsg(msg, '', 'Отправляю…');
         try {
-          await rpc('report_content', { p_kind: kind, p_target: String(id), p_reason: reason, p_note: note.value.trim() || null });
+          await rpc('report_content', { p_kind: what, p_target: String(id), p_reason: reason, p_note: note.value.trim() || null });
           sheet.replaceChildren(xBtn(close),
             el('h2', { class: 'md-title', text: 'Спасибо, мы посмотрим' }),
             el('p', { class: 'muted', text: 'Тот, на кого ты пожаловался, не узнает, что это ты.' }),
@@ -68,13 +78,14 @@
           send.disabled = false;
         }
       };
-      sheet.replaceChildren(xBtn(close),
+      sheet.replaceChildren.apply(sheet, [xBtn(close),
         el('h2', { class: 'md-title', text: 'Пожаловаться' }),
-        el('p', { class: 'muted', text: (KIND[kind] || '') + (name ? ' · ' + name : '') }),
-        el('div', { class: 'md-reasons', role: 'radiogroup', 'aria-label': 'Причина' }, opts),
+        el('p', { class: 'muted', text: (pickWhat ? 'Человек' : (KIND[kind] || '')) + (name ? ' · ' + name : '') }),
+        pickWhat ? el('span', { class: 'lbl', text: 'На что жалоба' }) : null, pickWhat,
+        el('div', { class: 'md-reasons', role: 'radiogroup', 'aria-label': 'Причина' }, choices),
         el('label', { class: 'lbl', for: 'rep-note', text: 'Пояснение (до 300 символов)' }), note,
         el('div', { class: 'kc-actions' }, [send, el('button', { type: 'button', class: 'btn', text: 'Отмена', onclick: close })]),
-        msg);
+        msg].filter(Boolean));
     });
   }
 
@@ -158,9 +169,39 @@
     });
   }
 
-  /* ----- Страница модератора ----- */
+  /* ----- Разделы модератора (с 02.12.2026 — внутри страницы «Админ» в Профиле, app.js viewAdmin) ----- */
+  // section('reports') — «Жалобы» с переключателем «Открытые / Решённые»; section('log') — «Журнал решений» и под ним
+  // «Ограничения»; section('invites') — «Приглашения». Права проверяет база (is_moderator в каждой функции).
   var M = { tab: 'open', data: null, err: null, seq: 0 };
   var TABS = [['open', 'Жалобы'], ['closed', 'Решённые'], ['restricted', 'Ограничения'], ['invites', 'Приглашения'], ['log', 'Журнал']];
+
+  function section(which) {
+    api();
+    var box = el('div', { class: 'md-page' });
+    if (which === 'reports') {
+      if (M.tab !== 'open' && M.tab !== 'closed') M.tab = 'open';
+      var body = el('div', { class: 'md-body' });
+      var seg = el('div', { class: 'segment md-tabs md-sub', role: 'group', 'aria-label': 'Какие жалобы' }, [['open', 'Открытые'], ['closed', 'Решённые']].map(function (t) {
+        return el('button', { type: 'button', text: t[1], 'aria-pressed': String(M.tab === t[0]), onclick: function (ev) {
+          M.tab = t[0];
+          Array.prototype.forEach.call(ev.currentTarget.parentNode.children, function (b) { b.setAttribute('aria-pressed', String(b === ev.currentTarget)); });
+          fill(body, t[0]);
+        } });
+      }));
+      box.append(seg, body);
+      fill(body, M.tab);
+    } else if (which === 'log') {
+      var logBody = el('div', { class: 'md-body' }), resBody = el('div', { class: 'md-body' });
+      box.append(logBody, el('h3', { class: 'md-sub-h', text: 'Ограничения' }), resBody);
+      fill(logBody, 'log');
+      fill(resBody, 'restricted');
+    } else {
+      var invBody = el('div', { class: 'md-body' });
+      box.append(invBody);
+      fill(invBody, 'invites');
+    }
+    return box;
+  }
 
   function view() {
     api();
@@ -179,25 +220,26 @@
     return [box];
   }
 
-  async function fill(body) {
-    var seq = ++M.seq, tab = M.tab;
+  // у каждого блока свой счётчик запросов (body._seq): несколько блоков на одной странице не мешают друг другу
+  async function fill(body, tabArg) {
+    var tab = tabArg || M.tab, seq = body._seq = (body._seq || 0) + 1;
     body.replaceChildren(el('p', { class: 'muted', text: 'Загружаю…' }));
     if (tab === 'invites') { fillInvites(body, seq); return; }
     try {
       var data = tab === 'open' || tab === 'closed' ? await rpc('mod_reports', { p_status: tab })
         : tab === 'restricted' ? await rpc('mod_restricted') : await rpc('mod_log', { p_limit: 200 });
-      if (seq !== M.seq) return;
+      if (seq !== body._seq) return;
       data = data || [];
       if (!data.length) {
         body.replaceChildren(el('p', { class: 'empty', text: tab === 'open' ? 'Новых жалоб нет.' : tab === 'restricted' ? 'Ограниченных нет.' : 'Пока пусто.' }));
         return;
       }
-      var reload = function () { fill(body); };
+      var reload = function () { fill(body, tab); };
       body.replaceChildren.apply(body, data.map(function (x) {
         return tab === 'restricted' ? restrictedRow(x, reload) : tab === 'log' ? logRow(x) : reportCard(x, tab, reload);
       }));
     } catch (e) {
-      if (seq !== M.seq) return;
+      if (seq !== body._seq) return;
       var m = el('p', { class: 'msg' }); A.showError(m, e); body.replaceChildren(m);
     }
   }
@@ -304,8 +346,8 @@
   async function fillInvites(body, seq) {
     try {
       var d = await rpc('mod_invites', { p_limit: 300 });
-      if (seq !== M.seq) return;
-      var reload = function () { fillInvites(body, ++M.seq); };
+      if (seq !== body._seq) return;
+      var reload = function () { fillInvites(body, body._seq = (body._seq || 0) + 1); };
       var msg = el('p', { class: 'msg', role: 'status' });
       var kids = [el('p', { class: 'muted', text: 'Награда: ' + d.reward_coins + ' монет пригласившему, паков новичку: ' + d.newbie_packs +
         ' · лимит: ' + (d.limit == null ? 'нет' : d.limit) + ' · общий код: ' + (d.code_enabled ? 'включён' : 'выключен') + '. Меняется в таблице app_settings.' })];
@@ -342,7 +384,7 @@
       kids.push(msg);
       body.replaceChildren.apply(body, kids);
     } catch (e) {
-      if (seq !== M.seq) return;
+      if (seq !== body._seq) return;
       var m = el('p', { class: 'msg' }); A.showError(m, e); body.replaceChildren(m);
     }
   }
@@ -371,5 +413,5 @@
     ]);
   }
 
-  window.Moderation = { report: report, block: block, blocksCard: blocksCard, checkWarnings: checkWarnings, view: view };
+  window.Moderation = { report: report, block: block, blocksCard: blocksCard, checkWarnings: checkWarnings, view: view, section: section };
 })();

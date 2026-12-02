@@ -106,9 +106,7 @@ async function toColl(p) {
   await B.sleep(800);
   await shot(p, 'pk_result');
   const sub = await p.locator('.kr-result .kr-sub').first().textContent();
-  const no = await p.locator('.kr-front .kc-no').textContent();
-  ok('результат: «из пака · №7/6, сверх тиража» (номер сверх тиража) — ' + sub.trim(), /из пака · №\d+\/\d+, сверх тиража/.test(sub) && /^№\d+\/\d+$/.test(no)
-    && Number(no.slice(1).split('/')[0]) > Number(no.split('/')[1]));
+  ok('результат: «из пака», без номера копии — ' + sub.trim(), /из пака/.test(sub) && !/№/.test(sub) && await p.locator('.kr-front .kc-no').count() === 0);
   ok('«Открыть ещё пак · осталось 2»', (await p.locator('.kr-again').textContent()).includes('Открыть ещё пак · осталось 2'));
   await p.locator('.kr-again').click();
   await tapThrough(p);

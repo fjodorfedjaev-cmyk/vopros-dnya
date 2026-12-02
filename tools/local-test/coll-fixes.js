@@ -58,7 +58,7 @@ const give = (u, code, n) => q(`update public.card_copies k set state = 'owned',
   await B.sleep(1200);
   await coinTile.click();
   await p.waitForSelector('.kb-sheet .kc-copies');
-  await p.locator('.kc-chip', { hasText: '№2' }).click();
+  await p.locator('.kc-chip', { hasText: 'Копия 2' }).click();
   await B.sleep(300);
   const btnText = await p.locator('.kb-sheet .kc-actions .btn').first().textContent();
   ok(btnText === 'На витрину', 'у второй копии — «На витрину» (а не «Убрать»): «' + btnText + '»');
@@ -66,8 +66,7 @@ const give = (u, code, n) => q(`update public.card_copies k set state = 'owned',
   await B.sleep(1200);
   const rows = q(`select string_agg(c.code || '#' || k.serial, ',' order by s.slot) from public.card_showcase s join public.card_copies k on k.id = s.copy_id join public.cards c on c.id = k.card_id where s.user_id = '${admin}'`);
   ok(rows === 'coin#1,coin#2', 'в базе на витрине две «Монеты»: ' + rows);
-  const nums = await p.locator('.kw .shelf .kc-no').allTextContents();
-  ok(nums.join(',') === '№1/6,№2/6', 'на витрине у карточек номера: ' + nums.join(', '));
+  ok(await p.locator('.kw .shelf .kc-no').count() === 0 && !/№/.test(await p.locator('.kw').innerText()), 'на витрине номеров копий нет (с 02.12)');
   await p.locator('.kw').scrollIntoViewIfNeeded();
   await shot(p, 'cf_shelf_two');
   // третья — «Огонёк», полная витрина — «сначала убери одну»
@@ -82,13 +81,7 @@ const give = (u, code, n) => q(`update public.card_copies k set state = 'owned',
   ok(/Витрина полная/.test(await p.locator('.kb-sheet .msg').textContent()), 'четвёртая — «Витрина полная: сначала убери одну карточку»');
   await p.locator('.kb-close').click();
   await B.sleep(300);
-  // номер виден и не налезает на рисунок
-  const box = await p.evaluate(() => {
-    const k = document.querySelector('.kw .shelf .kc'); const no = k.querySelector('.kc-no').getBoundingClientRect();
-    const art = k.querySelector('.kc-mid .kc-art').getBoundingClientRect(); const r = k.getBoundingClientRect();
-    return { inside: no.right <= r.right + 0.5 && no.top >= r.top, over: no.bottom > art.top + 2 && no.left < art.right && no.right > art.left, h: no.height };
-  });
-  ok(box.inside && !box.over && box.h > 6, 'номер в правом верхнем углу, на рисунок не налезает');
+  // номеров на карточках нет (с 02.12) — проверка «номер не налезает на рисунок» больше не нужна
 
   // 4. перетаскивание: копия №2 «Монеты» с витрины меняется местами с «Огоньком» — обе «Монеты» остаются
   await p.locator('.kw').scrollIntoViewIfNeeded(); await B.sleep(300);
@@ -122,12 +115,11 @@ const give = (u, code, n) => q(`update public.card_copies k set state = 'owned',
   await B.sleep(1500);
   ok(q(`select count(*) from public.card_copies k join public.cards c on c.id = k.card_id where c.code = 'rocket' and k.owner_id = '${admin}' and k.state = 'melted'`) === '1', 'удержание 5 с после этого — переплавлено');
 
-  // 6. витрина в Профиле — тоже с номерами
+  // 6. витрина в Профиле — тоже без номеров
   await p.locator('.bn-item', { hasText: 'Профиль' }).click();
   await p.waitForSelector('.me-shelf .kc');
   await B.sleep(500);
-  const pn = await p.locator('.me-shelf .kc-no').allTextContents();
-  ok(pn.join(',') === '№1/6,№1/6,№2/6', 'в Профиле на витрине номера: ' + pn.join(', '));
+  ok(await p.locator('.me-shelf .kc-no').count() === 0 && await p.locator('.me-shelf .kc').count() === 3, 'в Профиле на витрине 3 карточки, без номеров');
   await p.locator('.me-shelf').scrollIntoViewIfNeeded();
   await shot(p, 'cf_profile');
 

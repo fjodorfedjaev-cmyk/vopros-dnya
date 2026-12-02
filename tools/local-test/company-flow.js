@@ -172,7 +172,8 @@ async function companyTab(p) {
   // 7. Модератор: жалоба на компанию → «Переименовать» → в журнале
   const M = await login(browser, 'M');
   await tab(M, 'Профиль');
-  await M.click('button:has-text("Модерация: жалобы и решения")');
+  await M.click('.adm-link');   // «Модерация» — раздел «Жалобы» в «Админ»
+  await M.click('.adm-tab:has-text("Жалобы")');
   await M.waitForSelector('.md-card:has-text("Компания")', { timeout: 15000 });
   await shot(M, '7_mod');
   await M.locator('.md-card', { hasText: 'Наша компания' }).first().locator('button:has-text("Переименовать")').click();

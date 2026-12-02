@@ -133,12 +133,12 @@ async function twice(p, loc) { const h = await loc.elementHandle(); await h.clic
   await shot(pf, 'mb_grid');
   await pf.locator('.mk-tl', { hasText: 'Ракета' }).click();
   await pf.waitForSelector('.mk-offers');
-  ok('на странице: «В продаже от 120», выбран самый дешёвый №3', (await pf.locator('.mk-tiles').textContent()).includes('120')
-    && (await pf.locator('.mk-offer[aria-checked="true"]').textContent()).includes('№3'));
-  await pf.locator('.mk-offer', { hasText: '№2' }).click();
+  ok('на странице: «В продаже от 120», выбрано самое дешёвое (120), номеров копий нет', (await pf.locator('.mk-tiles').textContent()).includes('120')
+    && (await pf.locator('.mk-offer[aria-checked="true"]').textContent()).includes('120') && !/№/.test(await pf.locator('.mk-offers').innerText()));
+  await pf.locator('.mk-offer', { hasText: '150' }).click();
   await shot(pf, 'mb_card_offers');
   const buy = pf.locator('.kc-actions .btn.primary');
-  ok('выбрал №2 — кнопка «Купить №2 за 150»', /Купить №2 за 150/.test(await buy.textContent()));
+  ok('выбрал предложение за 150 — кнопка «Купить за 150»', /^Купить за 150/.test((await buy.textContent()).trim()));
   const f1 = coins(F);
   await twice(pf, buy);
   await B.sleep(1500);

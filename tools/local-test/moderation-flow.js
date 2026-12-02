@@ -110,14 +110,14 @@ async function toProfile(p) { await p.locator('.bn-item', { hasText: 'Профи
     const l = await sb.rpc('mod_log', { p_limit: 5 }); out.push('mod_log:' + (l.error ? l.error.message : 'ОТКРЫТО'));
     return out.join(' ');`, USERS.B.id);
   ok(!/ОТКРЫТО|:\d/.test(peek), '4 API: B не читает жалобы, журнал, модераторов, блокировки; себя модератором не сделать (' + peek + ')');
-  ok(await B.locator('button:has-text("Модерация")').count() === 0, '4 у B в Профиле нет кнопки «Модерация»');
+  ok(await B.locator('button:has-text("Модерация")').count() === 0 && await B.locator('.adm-link').count() === 0, '4 у B в Профиле нет ни «Модерации», ни «Админ»');
   // A (на кого жаловались) — ничего не видит о жалобе
   const aSees = await api(A, `const w = await sb.rpc('my_warnings'); const r = await sb.from('reports').select('*'); return JSON.stringify({ w: w.data, r: r.error ? 'закрыто' : r.data });`);
   ok(aSees === JSON.stringify({ w: [], r: 'закрыто' }), '4 тот, на кого пожаловались, ничего не видит о жалобе');
 
   // 5. Модератор: «Модерация» → жалоба (видно, кто пожаловался) → «Скрыть»
   await toProfile(M);
-  await M.click('button:has-text("Модерация")');
+  await M.click('.adm-link'); await M.click('.adm-tab:has-text("Жалобы")');   // «Модерация» — раздел «Жалобы» в «Админ»
   await M.waitForSelector('.md-card', { timeout: 15000 });
   const c1 = M.locator('.md-card', { hasText: 'Проверка жалобы' }).first();
   const t1 = await c1.innerText();
@@ -132,7 +132,7 @@ async function toProfile(p) { await p.locator('.bn-item', { hasText: 'Профи
   await shot(A, '6_hidden_own');
 
   // 6. «Решённые» → «Вернуть»
-  await M.click('.md-tabs button:has-text("Решённые")');
+  await M.click('.md-sub button:has-text("Решённые")');
   await M.waitForSelector('.md-card button:has-text("Вернуть")', { timeout: 15000 });
   await M.locator('.md-card button:has-text("Вернуть")').first().click();
   await sleep(2000);
@@ -140,7 +140,7 @@ async function toProfile(p) { await p.locator('.bn-item', { hasText: 'Профи
 
   // 7. Жалоба на профиль A → «Предупредить» → у A окно при входе → «Понятно»
   const rp = await api(B, `const r = await sb.rpc('report_content', { p_kind: 'profile', p_target: a, p_reason: 'spam', p_note: null }); return r.error ? r.error.message : r.data;`, USERS.A.id);
-  await M.click('.md-tabs button:has-text("Жалобы")');
+  await M.click('.md-sub button:has-text("Открытые")');
   await M.waitForSelector('.md-card', { timeout: 15000 });
   const c2 = M.locator('.md-card', { hasText: 'Профиль на момент жалобы' }).first();
   await c2.locator('button:has-text("Предупредить")').click();
@@ -160,7 +160,7 @@ async function toProfile(p) { await p.locator('.bn-item', { hasText: 'Профи
   const myB = await api(B, `const r = await sb.from('answers').select('id').eq('user_id', a.b).eq('day', a.day).eq('kind', 'question'); return r.data[0].id;`, { b: USERS.B.id, day: dA.day });
   const cm = await api(A, `const r = await sb.from('comments').insert({ answer_id: a.ans, user_id: a.me, body: 'Комментарий A' }).select('id').single(); return r.data ? r.data.id : r.error.message;`, { ans: myB, me: USERS.A.id });
   await api(B, `return await sb.rpc('report_content', { p_kind: 'comment', p_target: String(a), p_reason: 'abuse', p_note: 'для ограничения' });`, cm);
-  await M.click('.md-tabs button:has-text("Решённые")'); await M.click('.md-tabs button:has-text("Жалобы")');
+  await M.click('.md-sub button:has-text("Решённые")'); await M.click('.md-sub button:has-text("Открытые")');
   await M.waitForSelector('.md-card:has-text("для ограничения")', { timeout: 15000 });
   await M.locator('.md-card', { hasText: 'для ограничения' }).locator('button:has-text("Ограничить")').click();
   await sleep(2000);
@@ -175,14 +175,14 @@ async function toProfile(p) { await p.locator('.bn-item', { hasText: 'Профи
   await shot(A, '8_restricted');
 
   // 9. Снять ограничение; журнал решений
-  await M.click('.md-tabs button:has-text("Ограничения")');
+  await M.click('.adm-tab:has-text("Журнал решений")');
   await M.waitForSelector('button:has-text("Снять ограничение")', { timeout: 15000 });
   await M.click('button:has-text("Снять ограничение")');
   await sleep(1500);
   const rc2 = await api(A, `const r = await sb.from('comments').insert({ answer_id: a.ans, user_id: a.me, body: 'теперь можно' }); return r.error ? r.error.message : 'можно';`, { ans: myB, me: USERS.A.id });
-  await M.click('.md-tabs button:has-text("Журнал")');
+  await M.click('.adm-tab:has-text("Журнал решений")');
   await M.waitForSelector('.md-log-row', { timeout: 15000 });
-  const log = await M.locator('.md-body').innerText();
+  const log = await M.locator('.md-body').first().innerText();
   await shot(M, '9_log');
   ok(rc2 === 'можно' && ['Скрыто', 'Возвращено', 'Предупреждение', 'Ограничен', 'Ограничение снято'].every(w => log.includes(w)), '9 ограничение снято; в журнале — все решения');
 

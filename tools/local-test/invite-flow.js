@@ -202,8 +202,8 @@ async function finishJoin(p, name) {
     // 8. Модератор: «Приглашения», отключить награды A → журнал
     const M = await login(browser, 'M', U.M.email, U.M.pass);
     await tab(M, 'Профиль');
-    await M.click('button:has-text("Модерация: жалобы и решения")');
-    await M.click('.md-tabs button:has-text("Приглашения")');
+    await M.click('.adm-link');   // «Модерация» — разделы в «Админ»
+    await M.click('.adm-tab:has-text("Приглашения")');
     await M.waitForSelector('.md-inv-row', { timeout: 15000 });
     await shot(M, '8_mod_invites');
     M.removeAllListeners('dialog');

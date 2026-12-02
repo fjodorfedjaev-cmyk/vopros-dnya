@@ -3,7 +3,9 @@
 // Типы вызова: init (создать ключи), test, comment, reminder, sale (купили карточку в лавке), suggest (новое «Свой вопрос» — админу),
 // duel (вызов на дуэль в Секторе, «вызов принят», новая комната, «соперник найден»).
 // durak (новая комната в «Дураке» — всем, кто не в ней; «игра начинается, жми Готов» — тем, кто в комнате),
-// poker (новый стол в «Покере» — всем, кто за ним не сидит), bid (заявка на покупку в лавке исполнилась — покупателю).
+// poker (новый стол в «Покере» — всем, кто за ним не сидит), bid (заявка на покупку в лавке исполнилась — покупателю),
+// friend (заявка в друзья — получателю; один раз на пару, перед отправкой база проверяет, что заявка жива и нет блокировки).
+// Номера копий карточек в уведомлениях не показываются (с 02.12.2026).
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
 import { sendPush, vapidKey, b64u } from './webpush.js';
 
@@ -98,7 +100,7 @@ Deno.serve(async (req) => {
     if (s && s.seller) {
       out.sent = await sendTo(s.seller, {
         title: '🛒 Твою карточку купили',
-        body: '«' + s.card_name + '» ' + (s.copies === 1 ? '1/1' : '№' + s.serial) + ' · +' + money(s.net) + ' 🪙 · покупатель: ' + cut(s.buyer_name, 40),
+        body: '«' + s.card_name + '» · +' + money(s.net) + ' 🪙 · покупатель: ' + cut(s.buyer_name, 40),
         url: SITE + '?tab=market', tag: 'sale' + body.listing_id
       });
     }
@@ -108,10 +110,20 @@ Deno.serve(async (req) => {
     if (s && s.buyer) {
       out.sent = await sendTo(s.buyer, {
         title: '🛒 Заявка исполнена',
-        body: '«' + s.card_name + '» ' + (s.copies === 1 ? '1/1' : '№' + s.serial) + ' · −' + money(s.price) + ' 🪙 · продавец: ' + cut(s.seller_name, 40),
+        body: '«' + s.card_name + '» · −' + money(s.price) + ' 🪙 · продавец: ' + cut(s.seller_name, 40),
         url: SITE + '?tab=market', tag: 'bid' + body.listing_id
       });
     }
+  } else if (body.type === 'friend') {
+    const f = one((await db.rpc('push_friend_info', { p_sender: body.sender, p_receiver: body.receiver })).data) as
+      { receiver: string; sender_name: string } | undefined;
+    out.alive = !!(f && f.receiver);   // заявка жива, блокировки нет, отправитель не ограничен
+    if (f && f.receiver) {
+      out.sent = await sendTo(f.receiver, {
+        title: '👋 Заявка в друзья', body: cut(f.sender_name, 40) + ' хочет добавить тебя в друзья',
+        url: SITE + '?tab=friends', tag: 'friend' + body.sender
+      });
+    } else out.sent = 0;
   } else if (body.type === 'suggest') {
     const list = ((await db.rpc('push_suggest_info', { p_id: body.suggestion_id })).data || []) as { admin: string; kind: string; body: string }[];
     let sent = 0;

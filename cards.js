@@ -229,7 +229,7 @@
     var k = node('div', 'kc r-' + card.rarity + ' kc-' + card.rarity + ' kc-' + (size || 'lg'));
     var top = node('div', 'kc-top');
     top.appendChild(node('span', 'kc-pill', r.name));
-    if (serial) top.appendChild(node('span', 'kc-no', no(card, serial)));
+    // номер копии на карточке не показываем (с 02.12.2026); serial остаётся в данных
     k.appendChild(top);
     var a = node('div', 'kc-mid');
     a.appendChild(art(card.code, card.name));

@@ -1233,6 +1233,7 @@
       openTabFromLink();
       openPendingCompany();
       openPendingInvite();
+      setTimeout(checkFriendNotices, 600);   // плашка «Тебе пришла заявка в друзья» — когда сайт уже открыт
       maybeShowInstallHint();
       refreshPushState(true).then(maybeShowPushHint);
       refreshSugBadge();
@@ -1260,6 +1261,32 @@
       if (S.stage === 'app' && S.view === 'profile') render();
     }).catch(function () { /* тихо */ });
     if (window.Moderation) setTimeout(function () { window.Moderation.checkWarnings(); }, 600);
+  }
+
+  /* ----- Плашка «Тебе пришла заявка в друзья от …» при входе (friend_notices; friends_02_notices) ----- */
+  // Только новые (ещё не видел) входящие заявки; база не отдаёт заявки от заблокированных, ограниченных и отменённые.
+  // «Посмотреть» — вкладка «Друзья» (там заявки), «×» — закрыть; в обоих случаях заявки считаются увиденными.
+  async function checkFriendNotices() {
+    if (S.stage !== 'app' || document.querySelector('.fr-notice')) return;
+    var r;
+    try { r = await sb.rpc('friend_notices'); } catch (e) { return; }
+    if (!r || r.error || !(r.data || []).length || S.stage !== 'app') return;
+    var list = r.data, first = list[0];
+    var text = list.length === 1 ? 'Тебе пришла заявка в друзья от ' + (first.name || 'участника')
+      : 'Тебе пришли заявки в друзья: ' + (first.name || 'участник') + ' и ещё ' + (list.length - 1);
+    var box = el('div', { class: 'fr-notice', role: 'status' });
+    function done() { box.remove(); sb.rpc('friend_notices_seen').then(function () {}, function () {}); }
+    box.append(
+      avTag(avatar(first.name, first.color, true, first.avatar), first.sender),
+      el('span', { class: 'fr-notice-t', text: text }),
+      el('button', { type: 'button', class: 'btn primary fr-notice-go', text: 'Посмотреть', onclick: function () {
+        done();
+        try { localStorage.setItem('fr-tab', 'friends'); } catch (e) { /* ничего */ }
+        if (window.Friends && window.Friends.showFriendsTab) window.Friends.showFriendsTab();
+        switchTab('friends');
+      } }),
+      el('button', { type: 'button', class: 'fr-notice-x', 'aria-label': 'Закрыть', text: '×', onclick: done }));
+    document.body.appendChild(box);
   }
 
   async function loadToday() {
@@ -2159,6 +2186,7 @@
 
   async function go(view) {
     closePicker();
+    if (view === 'mod') { S.admTab = 'reports'; view = 'admin'; }   // «Модерация» теперь — раздел «Жалобы» в «Админ»
     // старые ссылки на «Казино» — теперь это режим во вкладке «Игры»
     if (view === 'casino') { S.gameMode = casinoOn() ? 'casino' : 'sector'; try { localStorage.setItem('game-mode', S.gameMode); } catch (e) { /* ничего */ } view = 'game'; }
     if (view !== 'profile' && S.profileOpen) closeSetPop(); // ушёл из профиля — окошко выбора закрывается
@@ -2246,7 +2274,6 @@
     else if (S.view === 'admin') body = viewAdmin();
     else if (S.view === 'profile') body = viewProfile();
     else if (S.view === 'friends') body = window.Friends ? window.Friends.view() : [el('p', { class: 'empty', text: 'Друзья не загрузились. Обнови страницу.' })];
-    else if (S.view === 'mod') body = window.Moderation ? window.Moderation.view() : [el('p', { class: 'empty', text: 'Модерация не загрузилась. Обнови страницу.' })];
     else if (S.view === 'horo') body = [daySwitch()].concat(viewHoroscope());
     else if (!S.today) body = [el('p', { class: 'muted', text: 'Загружаю…' })];
     else body = viewToday();
@@ -3250,7 +3277,85 @@
     if (!list.length) return [seg, el('p', { class: 'empty', text: S.archiveKind === 'fill'
       ? 'Здесь будут прошлые фразы и ваши варианты. Первая появится завтра'
       : 'Здесь будут прошлые вопросы и ответы на них. Первый появится завтра' })];
-    return [seg, el('div', { class: 'list' }, list.map(function (q) { return archiveItem(q, S.archiveKind); }))];
+    seg.appendChild(el('button', { type: 'button', class: 'btn arch-date-btn', text: 'Выбрать дату', onclick: function () { openDayPicker(S.archiveKind); } }));
+    var out = [seg];
+    var picked = S.kd[S.archiveKind].picked;   // выбранный в календаре день — сверху, раскрыт; ниже список как раньше
+    if (picked) {
+      var it = archiveItem(picked, S.archiveKind);
+      out.push(el('div', { class: 'arch-picked' }, [
+        el('div', { class: 'arch-picked-h' }, [el('span', { class: 'lbl', text: 'Выбранный день' }),
+          el('button', { type: 'button', class: 'link quiet', text: 'Убрать', onclick: function () { S.kd[S.archiveKind].picked = null; render(); } })]),
+        it]));
+      requestAnimationFrame(function () { it.open = true; });
+    }
+    out.push(el('div', { class: 'list' }, list.map(function (q) { return archiveItem(q, S.archiveKind); })));
+    return out;
+  }
+
+  /* ----- Календарь «Выбрать дату» в истории (past_days / past_day) ----- */
+  // Активны только прошедшие дни, когда был вопрос (или фраза); точкой отмечены дни с моим ответом.
+  // Ответы выбранного дня — тем же запросом, что в обычной истории (видимость решает база).
+  var MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  function isoDay(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  async function openDayPicker(kind) {
+    var g = S.kd[kind];
+    var ov = el('div', { class: 'kc-overlay pf-overlay md-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Выбрать дату' });
+    var sheet = el('div', { class: 'pf md-sheet cal-sheet' });
+    function close() { ov.remove(); if (!document.querySelector('.kc-overlay')) document.body.classList.remove('pf-lock'); document.removeEventListener('keydown', onKey); }
+    function onKey(ev) { if (ev.key === 'Escape') close(); }
+    ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
+    document.addEventListener('keydown', onKey);
+    sheet.appendChild(el('p', { class: 'muted', text: 'Загружаю дни…' }));
+    ov.appendChild(sheet); document.body.appendChild(ov); document.body.classList.add('pf-lock');
+    try {
+      if (!g.days) {
+        var r = await sb.rpc('past_days', { p_kind: kind });
+        if (r.error) throw r.error;
+        g.days = {}; (r.data || []).forEach(function (x) { g.days[x.q_day] = { mine: !!x.mine }; });
+      }
+    } catch (e) { var m = el('p', { class: 'msg' }); showError(m, e); sheet.replaceChildren(m); return; }
+    var keys = Object.keys(g.days).sort();
+    if (!keys.length) { sheet.replaceChildren(el('p', { class: 'empty', text: 'Прошедших дней пока нет.' })); return; }
+    var first = parseDay(keys[0]), last = parseDay(keys[keys.length - 1]);
+    var cur = g.calMonth ? new Date(g.calMonth) : new Date(last.getFullYear(), last.getMonth(), 1);
+    function paint() {
+      var y = cur.getFullYear(), mo = cur.getMonth();
+      var prevOk = new Date(y, mo, 1) > new Date(first.getFullYear(), first.getMonth(), 1);
+      var nextOk = new Date(y, mo, 1) < new Date(last.getFullYear(), last.getMonth(), 1);
+      var grid = el('div', { class: 'cal-grid', role: 'grid' }, ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(function (w) { return el('span', { class: 'cal-wd', text: w }); }));
+      var lead = (new Date(y, mo, 1).getDay() + 6) % 7, n = new Date(y, mo + 1, 0).getDate();
+      for (var i = 0; i < lead; i++) grid.appendChild(el('span', { class: 'cal-empty' }));
+      for (var d = 1; d <= n; d++) {
+        var key = isoDay(new Date(y, mo, d)), info = g.days[key];
+        grid.appendChild(el('button', { type: 'button', class: 'cal-day' + (info ? ' on' : '') + (info && info.mine ? ' mine' : ''), disabled: !info, text: String(d),
+          'aria-label': d + ' ' + MONTHS[mo].toLowerCase() + (info ? (info.mine ? ', есть мой ответ' : '') : ', нет данных'),
+          onclick: (function (k) { return function () { pick(k); }; })(key) }));
+      }
+      sheet.replaceChildren(
+        el('button', { type: 'button', class: 'pf-close kc-close', 'aria-label': 'Закрыть', text: '×', onclick: close }),
+        el('h2', { class: 'md-title', text: 'Выбрать дату' }),
+        el('div', { class: 'cal-head' }, [
+          el('button', { type: 'button', class: 'btn cal-nav', text: '‹', 'aria-label': 'Предыдущий месяц', disabled: !prevOk, onclick: function () { cur = new Date(y, mo - 1, 1); g.calMonth = cur.getTime(); paint(); } }),
+          el('b', { text: MONTHS[mo] + ' ' + y }),
+          el('button', { type: 'button', class: 'btn cal-nav', text: '›', 'aria-label': 'Следующий месяц', disabled: !nextOk, onclick: function () { cur = new Date(y, mo + 1, 1); g.calMonth = cur.getTime(); paint(); } })
+        ]),
+        grid,
+        el('p', { class: 'muted small cal-note' }, [el('span', { class: 'cal-dot', 'aria-hidden': 'true' }), ' — есть мой ответ. Серые дни — без ' + (kind === 'fill' ? 'фразы.' : 'вопроса.')])
+      );
+    }
+    async function pick(day) {
+      try {
+        var r = await sb.rpc('past_day', { p_kind: kind, p_day: day });
+        if (r.error) throw r.error;
+        var q = (r.data || [])[0];
+        if (!q) throw new Error('Этот день недоступен.');
+        g.picked = q;
+        close();
+        render();
+        window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+      } catch (e) { toast(describeError(e).text || 'Не получилось открыть день'); }
+    }
+    paint();
   }
 
   function archiveItem(q, kind) {
@@ -3582,8 +3687,15 @@
     var n = (S.sug.pending || []).length;
     var badge = el('span', { class: 'seg-badge adm-badge', id: 'adm-badge', text: String(n), title: 'Ждут проверки' });
     badge.hidden = !n;
-    return el('button', { type: 'button', class: 'btn mod-link adm-link', onclick: function () { go('admin'); } },
-      ['Админ: вопросы, паки, тестовые комнаты', badge]);
+    return el('button', { type: 'button', class: 'btn mod-link adm-link', onclick: function () { go('admin'); } }, ['Админ', badge]);
+  }
+  // Разделы страницы «Админ» (с 02.12.2026 сюда же перенесена «Модерация»). Деления по ролям на экране нет —
+  // права проверяет база: is_admin (вопросы, паки, тестовые комнаты), is_moderator (жалобы, журнал, приглашения).
+  var ADM_TABS = [['sug', 'Свои вопросы'], ['packs', 'Паки'], ['test', 'Тестовые комнаты'], ['reports', 'Жалобы'], ['log', 'Журнал решений'], ['invites', 'Приглашения']];
+  function admTab() {
+    var t = S.admTab;
+    if (!t) { try { t = localStorage.getItem('adm-tab'); } catch (e) { t = null; } }
+    return ADM_TABS.some(function (x) { return x[0] === t; }) ? t : 'sug';
   }
   function viewAdmin() {
     var back = el('div', { class: 'back-row' }, [el('button', {
@@ -3591,30 +3703,44 @@
     })]);
     if (S.sug.err) { var em = el('p', { class: 'msg' }); showError(em, S.sug.err); return [back, em]; }
     if (!S.sug.mine) return [back, el('p', { class: 'muted', text: 'Загружаю…' })];
-    if (!S.sug.admin) return [back, el('p', { class: 'empty', text: 'Эта страница — только для админа.' })];
-    var sug = el('section', { class: 'sect', id: 'adm-sug' });
-    fillAdmSug(sug);
-    function gameBtn(text, mode, mod) {
-      return el('button', { type: 'button', class: 'btn', text: text, onclick: function () {
-        if (window[mod] && window[mod].testRoom) window[mod].testRoom();
-        if (window.AppAPI && window.AppAPI.openGame) window.AppAPI.openGame(mode);
-      } });
-    }
-    return [back, sug,
-      el('section', { class: 'card stack adm-card' }, [
+    if (!S.sug.admin && !(S.mod && S.mod.moderator)) return [back, el('p', { class: 'empty', text: 'Эта страница — только для админа.' })];
+    var tab = admTab();
+    var n = (S.sug.pending || []).length;
+    var tabs = el('div', { class: 'adm-tabs', role: 'tablist', 'aria-label': 'Разделы админа' }, ADM_TABS.map(function (x) {
+      return el('button', { type: 'button', role: 'tab', class: 'adm-tab', 'aria-selected': String(tab === x[0]), onclick: function () {
+        S.admTab = x[0]; try { localStorage.setItem('adm-tab', x[0]); } catch (e) { /* ничего */ }   // нажал на открытый раздел — он обновится
+        render();
+      } }, [x[1], x[0] === 'sug' && n ? el('span', { class: 'seg-badge', 'aria-hidden': 'true', text: String(n) }) : null]);
+    }));
+    var body;
+    if (tab === 'sug') {
+      body = el('section', { class: 'sect', id: 'adm-sug' });
+      fillAdmSug(body);
+    } else if (tab === 'packs') {
+      body = el('section', { class: 'card stack adm-card' }, [
         el('h3', { class: 'md-sub', text: 'Проверить паки' }),
         el('p', { class: 'muted', text: 'Коллекция в режиме проверки: подарок, покупка и открытие паков понарошку — монеты и карточки не меняются.' }),
         el('div', { class: 'row' }, [el('button', { type: 'button', class: 'btn', text: 'Открыть проверку паков', onclick: function () {
           if (window.Collection && window.Collection.preview) window.Collection.preview();
           go('cards');
         } })])
-      ]),
-      el('section', { class: 'card stack adm-card' }, [
+      ]);
+    } else if (tab === 'test') {
+      var gameBtn = function (text, mode, mod) {
+        return el('button', { type: 'button', class: 'btn', text: text, onclick: function () {
+          if (window[mod] && window[mod].testRoom) window[mod].testRoom();
+          if (window.AppAPI && window.AppAPI.openGame) window.AppAPI.openGame(mode);
+        } });
+      };
+      body = el('section', { class: 'card stack adm-card' }, [
         el('h3', { class: 'md-sub', text: 'Тестовые комнаты с ботами' }),
         el('p', { class: 'muted', text: 'Видны только тебе, без ставки и уведомлений. Откроется форма новой комнаты в тестовом режиме.' }),
         el('div', { class: 'row co-play-acts' }, [gameBtn('Дурак', 'durak', 'Durak'), gameBtn('Покер', 'poker', 'Poker'), gameBtn('Верю — не верю', 'bluff', 'Bluff')])
-      ])
-    ];
+      ]);
+    } else {
+      body = window.Moderation && window.Moderation.section ? window.Moderation.section(tab) : el('p', { class: 'empty', text: 'Раздел не загрузился. Обнови страницу.' });
+    }
+    return [back, el('h2', { class: 'sect-title', text: 'Админ' }), tabs, body];
   }
   // «Свои вопросы» на проверке: переключатель Вопрос / Слово / Выбор со счётчиками и список
   function fillAdmSug(sect) {
@@ -3950,8 +4076,7 @@
       el('b', { text: 'Аккаунт ограничен модератором' }),
       el('p', { text: 'Пока можно смотреть и играть. Твои ответы видишь только ты и модератор; комментарии, «Свой вопрос», смена имени и создание комнат — недоступны.' })
     ]));
-    if (mod.moderator) modBits.push(el('button', { type: 'button', class: 'btn mod-link', text: 'Модерация: жалобы и решения', onclick: function () { go('mod'); } }));
-    if (S.sug.admin) modBits.push(adminButton());
+    if (S.sug.admin || mod.moderator) modBits.push(adminButton());   // «Модерация» — раздел внутри «Админ»
     var ex = S.extra || {};
     var visCard = ex.loaded && window.Friends ? el('div', { class: 'card stack vis-card' }, [
       el('h3', { class: 'md-sub', text: 'Мои ответы' }),

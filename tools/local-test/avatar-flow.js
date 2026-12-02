@@ -101,10 +101,13 @@ const U_B = U.B.id;
   const A = await login(browser, 'A');
   await openPerson(A, U.B.id);
   const wA = await imgOk(A, '.pf .pf-av .av-img');
-  await A.waitForSelector('.pf-mod button:has-text("Пожаловаться на аватарку")', { timeout: 8000 }).catch(() => {});
-  const repA = await A.locator('.pf-mod button', { hasText: 'Пожаловаться на аватарку' }).count();
-  const dbgA = await A.evaluate((u) => ({ has: window.AppAPI.avHas(u), imgs: document.querySelectorAll('.pf .av-img').length, mod: !!document.querySelector('.pf-mod'), txt: (document.querySelector('.pf') || {}).innerText }), U_B);
-  ok(wA > 0 && repA === 1, '3 друг A видит картинку B в мини-профиле и «Пожаловаться на аватарку» (' + wA + ', ' + repA + ', ' + JSON.stringify(dbgA).slice(0, 300) + ')');
+  // «Пожаловаться» — одна кнопка; в ней выбор «Поведение или профиль» / «Аватарка» (с 02.12)
+  await A.locator('.pf-mod button', { hasText: 'Пожаловаться' }).first().click();
+  await A.waitForSelector('.md-what', { timeout: 8000 }).catch(() => {});
+  const repA = await A.locator('.md-what button', { hasText: 'Аватарка' }).count() + (await A.locator('.pf-mod button', { hasText: 'на аватарку' }).count() ? 10 : 0);
+  await A.keyboard.press('Escape'); await sleep(300);
+  if (await A.locator('.md-overlay').count()) await A.mouse.click(5, 5);
+  ok(wA > 0 && repA === 1, '3 друг A видит картинку B в мини-профиле; в «Пожаловаться» есть выбор «Аватарка», отдельной кнопки нет (' + wA + ', ' + repA + ')');
   await shot(A, '3_mini');
   await A.keyboard.press('Escape');
   const C = await login(browser, 'C');
@@ -137,14 +140,15 @@ const U_B = U.B.id;
 
   // 6. Жалоба на картинку B → модератор видит её → «Убрать аватарку»
   await openPerson(A, U.B.id);
-  await A.locator('.pf-mod button', { hasText: 'Пожаловаться на аватарку' }).click();
+  await A.locator('.pf-mod button', { hasText: 'Пожаловаться' }).first().click();
   await A.waitForSelector('.md-reasons');
+  await A.locator('.md-what button', { hasText: 'Аватарка' }).click();
   await A.locator('.md-reason', { hasText: /непристой|Откровен|18/i }).first().click().catch(async () => { await A.locator('.md-reason').first().click(); });
   await A.getByRole('button', { name: 'Отправить' }).click();
   await A.waitForSelector('text=Спасибо, мы посмотрим', { timeout: 15000 });
   ok(true, '6 A пожаловался на аватарку B');
   const M = await login(browser, 'M');
-  await tab(M, 'Профиль'); await M.locator('.mod-link', { hasText: 'Модерация' }).click();
+  await tab(M, 'Профиль'); await M.locator('.adm-link').click(); await M.locator('.adm-tab', { hasText: 'Жалобы' }).click();
   await M.waitForSelector('.md-kind', { timeout: 15000 }); await sleep(1500);
   const card = M.locator('.card', { has: M.locator('.md-kind', { hasText: 'Аватарка' }) }).filter({ hasText: 'Друг Б' }).first();
   const picOk = await card.locator('.md-pic img').evaluate((i) => new Promise((res) => { if (i.complete) return res(i.naturalWidth); i.onload = () => res(i.naturalWidth); i.onerror = () => res(0); })).catch(() => 0);

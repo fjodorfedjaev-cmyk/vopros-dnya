@@ -2799,3 +2799,40 @@ body.pf-lock { overflow: hidden; }
 /* три ссылки («Пожаловаться», «…на аватарку», «Заблокировать») — переносятся, не вылезают за окно */
 .pf-mod { flex-wrap: wrap; gap: 0 16px; }
 .pf-mod .link { white-space: nowrap; }
+
+/* Страница «Админ»: разделы кнопками в две-три строки (на узком экране переносятся) */
+.adm-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.adm-tab { flex: 1 1 auto; min-height: 38px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-weight: 500; white-space: nowrap; }
+.adm-tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.adm-tab .seg-badge { margin-left: 4px; }
+.md-sub-h { margin: 16px 0 8px; font-size: 15px; }
+.md-page .md-sub { margin-bottom: 10px; }
+/* жалоба на человека: «Поведение или профиль» / «Аватарка» */
+.md-what { margin: 2px 0 6px; }
+
+/* Плашка «Тебе пришла заявка в друзья» — сверху, над страницей */
+.fr-notice {
+  position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 57;
+  width: min(calc(100% - 24px), 480px); box-sizing: border-box; display: flex; align-items: center; gap: 10px;
+  padding: 10px 10px 10px 12px; border-radius: 14px; background: #2E2B28; border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  animation: setPop 0.18s ease-out;
+}
+.fr-notice-t { flex: 1; font-size: 14px; line-height: 1.3; }
+.fr-notice-go { min-height: 36px; padding: 6px 12px; white-space: nowrap; }
+.fr-notice-x { width: 32px; height: 32px; border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; }
+/* Календарь «Выбрать дату» в истории */
+.arch-date-btn { margin-left: auto; min-height: 36px; padding: 6px 12px; }
+.back-row:has(.arch-date-btn) { display: flex; align-items: center; gap: 8px; }
+.arch-picked { margin-bottom: 14px; }
+.arch-picked-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.cal-sheet { width: min(100%, 340px); }
+.cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cal-nav { width: 40px; min-height: 36px; padding: 0; font-size: 20px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-wd { text-align: center; font-size: 11px; color: var(--muted); padding: 2px 0; }
+.cal-day { position: relative; aspect-ratio: 1; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--muted); opacity: 0.35; font-size: 14px; }
+.cal-day.on { opacity: 1; color: var(--ink); background: var(--surface); border-color: var(--line); }
+.cal-day.on:active { background: var(--accent); }
+.cal-day.mine::after, .cal-dot { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.cal-day.mine::after { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); }
+.cal-note { margin: 6px 0 0; }

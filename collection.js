@@ -715,12 +715,13 @@
       el('span', { class: 'kd-dot r-' + c.rarity, 'aria-hidden': 'true' }),
       R(c.rarity).name + ' · ' + (c.copies === 1 ? 'единственная в тираже' : 'у тебя ' + copies.length + ' из ' + c.copies + ' копий')
     ]));
-    if (sel.serial > c.copies) sheet.appendChild(el('p', { class: 'kc-note', text: 'Эта копия — из пака, сверх тиража.' }));
+    if (sel.serial > c.copies) sheet.appendChild(el('p', { class: 'kc-note', text: 'Эта копия — из пака.' }));
 
+    // номера копий не показываем (с 02.12.2026): копии просто по порядку, ★ — на витрине
     if (copies.length > 1) {
-      sheet.appendChild(el('div', { class: 'kc-copies', role: 'group', 'aria-label': 'Твои копии' }, copies.map(function (k) {
+      sheet.appendChild(el('div', { class: 'kc-copies', role: 'group', 'aria-label': 'Твои копии' }, copies.map(function (k, i) {
         return el('button', {
-          type: 'button', class: 'kc-chip', 'aria-pressed': String(k.copy_id === sel.copy_id), text: '№' + k.serial,
+          type: 'button', class: 'kc-chip', 'aria-pressed': String(k.copy_id === sel.copy_id), text: 'Копия ' + (i + 1) + (k.slot ? ' ★' : ''),
           onclick: function () { if (k.copy_id !== sel.copy_id) openDetail(cardId, k.copy_id); }
         });
       })));
@@ -840,7 +841,7 @@
       document.addEventListener('click', onElsewhere, true);
       btn.classList.add('danger');
       setText(hint, '');
-      setText(warnText, 'Точно? Копия №' + sel.serial + ' «' + c.name + '» уникальная — после переплавки она пропадёт навсегда.');
+      setText(warnText, 'Точно? Эта копия «' + c.name + '» пропадёт навсегда — переплавку не отменить.');
       box.appendChild(warn);          // всплывает над кнопкой и ничего не сдвигает
       setText(label, armText);
       setText(msg, '');
@@ -1047,11 +1048,10 @@
     o.appendChild(sheet);
     return sheet;
   }
-  function copyNo(c, serial) { return window.Cards.no(c, serial); }
   // Тост о покупке: новая карточка, куплена карточка или куплен пак
   function boughtText(c, serial, price, isNew) {
-    if (isPack(c)) return 'Куплен пак №' + serial + ' · −' + money(price) + ' 🪙';
-    return (isNew ? 'Новая карточка! «' : 'Куплено: «') + c.name + '» №' + serial + ' · −' + money(price) + ' 🪙';
+    if (isPack(c)) return 'Куплен пак · −' + money(price) + ' 🪙';
+    return (isNew ? 'Новая карточка! «' : 'Куплено: «') + c.name + '» · −' + money(price) + ' 🪙';
   }
   // кнопка денег — в два нажатия, как переплавка
   function twoTap(btn, label, armedLabel, act) {
@@ -1149,15 +1149,9 @@
     sheet.appendChild(cardHead(c));
     if (isPack(c)) {
       sheet.appendChild(el('p', { class: 'kb-info', text: 'Паков у тебя: ' + free.length }));
-    } else if (free.length > 1) {
-      sheet.appendChild(el('div', { class: 'kc-copies', role: 'group', 'aria-label': 'Какую копию продать' }, free.map(function (k) {
-        return el('button', {
-          type: 'button', class: 'kc-chip', 'aria-pressed': String(k.copy_id === sel.copy_id), text: '№' + k.serial,
-          onclick: function () { if (k.copy_id !== sel.copy_id) openSell(cardId, k, back, pc); }
-        });
-      })));
     } else {
-      sheet.appendChild(el('p', { class: 'kb-info', text: 'Копия ' + copyNo(c, sel.serial) }));
+      // продаётся любая свободная копия (не с витрины) — номер не выбираем и не показываем
+      sheet.appendChild(el('p', { class: 'kb-info', text: free.length > 1 ? 'Свободных копий у тебя: ' + free.length + ' — продастся одна из них' : 'Продастся твоя копия' }));
     }
     sheet.appendChild(el('div', { class: 'mk-tiles' }, [
       el('div', { class: 'mk-tile' }, [el('span', { text: 'Продают от' }), cheap ? coinText(cheap.price) : el('b', { text: '—' })]),
@@ -1168,7 +1162,7 @@
     if (bb) {
       var now = el('button', { type: 'button', class: 'btn' });
       twoTap(now, 'Продать сразу за ' + money(bb.price) + ' 🪙 · получишь ' + money(netC(cents(bb.price)) / 100),
-        (isPack(c) ? 'Точно? Продать пак за ' : 'Точно? Продать №' + sel.serial + ' за ') + money(bb.price) + ' 🪙', function () { doList(c, sel, cents(bb.price), now, msg, true); });
+        (isPack(c) ? 'Точно? Продать пак за ' : 'Точно? Продать за ') + money(bb.price) + ' 🪙', function () { doList(c, sel, cents(bb.price), now, msg, true); });
       acts.appendChild(now);
     }
     acts.appendChild(el('button', { type: 'button', class: 'btn kr-ghost mk-back', text: 'Назад', onclick: function () { if (back) back(); else openDetail(cardId, sel.copy_id); } }));
@@ -1188,7 +1182,7 @@
       if (r && r.balance != null) A.setBalance(Number(r.balance));
       K.busy = false;
       await load(); draw(); closeOverlay();
-      if (r && r.sold) A.toast('Продано по заявке: «' + c.name + '» №' + sel.serial + ' · +' + money(r.net) + ' 🪙');
+      if (r && r.sold) A.toast('Продано по заявке: «' + c.name + '» · +' + money(r.net) + ' 🪙');
       else A.toast('«' + c.name + '» в лавке за ' + money(pc / 100) + ' 🪙');
     } catch (e) {
       K.busy = false;
@@ -1363,20 +1357,19 @@
       var price = Number(sel.price), short = cents(price) - cents(bal());
       buy.replaceWith(buy = el('button', { type: 'button', class: 'btn primary' }));
       if (short > 0) {   // не хватает монет — на кнопке та же цена, она просто неактивна
-        setText(buy, 'Купить №' + sel.serial + ' за ' + money(price) + ' 🪙');
+        setText(buy, 'Купить за ' + money(price) + ' 🪙');
         buy.disabled = true;
       } else {
         var s = sel;
-        twoTap(buy, 'Купить №' + s.serial + ' за ' + money(price) + ' 🪙', 'Точно? Купить №' + s.serial + ' за ' + money(price) + ' 🪙', function () { doBuy(s, c, buy, msg); });
+        twoTap(buy, 'Купить за ' + money(price) + ' 🪙', 'Точно? Купить за ' + money(price) + ' 🪙', function () { doBuy(s, c, buy, msg); });
       }
     }
     if (every.length) {
       var offers = el('div', { class: 'mk-offers', role: 'radiogroup', 'aria-label': 'Предложения продавцов' });
       every.forEach(function (l) {
         if (l.mine) {   // свой лот: купить нельзя — нажал, и можно изменить цену или снять
-          var me = el('button', { type: 'button', class: 'mk-offer mk-offer-me', 'aria-label': '№' + l.serial + ', ' + money(l.price) + ' монет, твой лот — изменить или снять',
+          var me = el('button', { type: 'button', class: 'mk-offer mk-offer-me', 'aria-label': money(l.price) + ' монет, твой лот — изменить или снять',
             onclick: function () { openMyLot(l, function () { openMarketCard(cardId); }); } }, [
-            el('span', { class: 'mk-offer-no', text: copyNo(c, l.serial) }),
             el('span', { class: 'mk-who mk-mine', text: 'твой лот · изменить' }),
             coinText(l.price)
           ]);
@@ -1384,7 +1377,7 @@
           offers.appendChild(me);
           return;
         }
-        // строка — выбор номера; имя продавца внутри — отдельная кнопка: открывает его мини-профиль
+        // строка — выбор предложения (продавец и цена); имя продавца внутри — отдельная кнопка: открывает его мини-профиль
         function choose() {
           sel = l;
           offers.querySelectorAll('.mk-offer[role="radio"]').forEach(function (n) { n.setAttribute('aria-checked', String(n === row)); });
@@ -1393,11 +1386,10 @@
         var whoKids = [A.avatar ? A.avatar(l.seller_name, l.seller_color, true, l.seller_avatar) : null, el('span', { class: 'mk-who-name', text: l.seller_name || 'Без имени' })];
         var row = el('div', {
           class: 'mk-offer', role: 'radio', tabindex: '0', 'aria-checked': String(l === sel),
-          'aria-label': '№' + l.serial + ', ' + money(l.price) + ' монет, продаёт ' + (l.seller_name || 'кто-то'),
+          'aria-label': money(l.price) + ' монет, продаёт ' + (l.seller_name || 'кто-то'),
           onclick: choose, onkeydown: function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); choose(); } }
         }, [
           el('span', { class: 'mk-radio', 'aria-hidden': 'true' }),
-          el('span', { class: 'mk-offer-no', text: copyNo(c, l.serial) }),
           l.seller_id && A.person ? A.person(l.seller_id, whoKids, { cls: 'mk-who', label: 'Профиль: ' + (l.seller_name || 'продавец') }) : el('span', { class: 'mk-who' }, whoKids),
           coinText(l.price)
         ]);
@@ -1491,7 +1483,7 @@
       setText(leftV, money((avail() - need) / 100) + ' 🪙');
       leftV.classList.toggle('mk-neg', avail() - need < 0);
       info.hidden = !cross;
-      if (cross) setText(info, 'Уже продаётся дешевле: №' + cheap.serial + ' за ' + money(cheap.price) + ' 🪙 — купится сразу, по этой цене.');
+      if (cross) setText(info, 'Уже продаётся дешевле: за ' + money(cheap.price) + ' 🪙 — купится сразу, по этой цене.');
       if (!pc) go.textContent = bid ? 'Сохранить заявку' : 'Создать заявку';
       else if (cross) setText(go, 'Купить сразу за ' + money(cheap.price) + ' 🪙');
       else if (bid) setText(go, 'Сохранить · до ' + money(pc / 100) + ' 🪙');
@@ -1600,13 +1592,13 @@
     var price = coinText(l.price); price.classList.add('mk-price');
     return el('button', {
       type: 'button', class: 'mk-lot',
-      'aria-label': c.name + ', ' + copyNo(c, l.serial) + ', ' + money(l.price) + ' монет, твой лот',
+      'aria-label': c.name + ', ' + money(l.price) + ' монет, твой лот',
       onclick: function () { openMyLot(l); }
     }, [
       pic(c),
       el('span', { class: 'mk-info' }, [
         el('span', { class: 'mk-name', text: c.name }),
-        el('span', { class: 'mk-no', text: R(c.rarity).name + ' · ' + copyNo(c, l.serial) }),
+        el('span', { class: 'mk-no', text: R(c.rarity).name }),
         el('span', { class: 'mk-who', text: bb ? 'есть заявка за ' + money(bb.price) : 'нажми, чтобы изменить или снять' })
       ]),
       price
@@ -1647,7 +1639,7 @@
     return el('div', { class: 'mk-lot mk-hist' }, [
       pic(c),
       el('span', { class: 'mk-info' }, [
-        el('span', { class: 'mk-name', text: c.name + ' ' + copyNo(c, h.serial) }),
+        el('span', { class: 'mk-name', text: c.name }),
         el('span', { class: 'mk-no', text: (sold ? 'Продано' : 'Куплено') + (h.via_bid ? ' по заявке' : '') + ' · ' + dateText(h.at) }),
         el('span', { class: 'mk-who', text: (sold ? 'покупатель: ' : 'продавец: ') + (h.other_name || 'кто-то') })
       ]),
@@ -1680,7 +1672,7 @@
     save.addEventListener('click', function () { doReprice(l, c, pc, save, msg); });
     var off = el('button', { type: 'button', class: 'btn', text: 'Снять с продажи', onclick: function () { doCancel(l, c, off, msg); } });
     sheet.appendChild(cardHead(c));
-    sheet.appendChild(el('p', { class: 'kb-info', text: 'Твой лот: ' + copyNo(c, l.serial) + (bb ? ' · лучшая заявка ' + money(bb.price) : '') }));
+    sheet.appendChild(el('p', { class: 'kb-info', text: 'Твой лот: ' + money(l.price) + ' 🪙' + (bb ? ' · лучшая заявка ' + money(bb.price) : '') }));
     sheet.appendChild(box.node);
     var acts = el('div', { class: 'kc-actions' }, [save, off]);
     if (back) acts.appendChild(el('button', { type: 'button', class: 'btn kr-ghost mk-back', text: 'Назад', onclick: back }));
@@ -1699,7 +1691,7 @@
       // лот исчез — значит, нашлась заявка и он продан по её цене
       var still = (K.lots || []).some(function (x) { return x.listing_id === l.listing_id; });
       if (still) A.toast('Новая цена: ' + money(pc / 100) + ' 🪙');
-      else { if (A.loadPoints) { try { await A.loadPoints(); } catch (e) { /* ничего */ } } A.toast('Продано по заявке: «' + c.name + '» №' + l.serial); }
+      else { if (A.loadPoints) { try { await A.loadPoints(); } catch (e) { /* ничего */ } } A.toast('Продано по заявке: «' + c.name + '»'); }
     } catch (e) {
       K.busy = false;
       setText(msg, errText(e)); btn.disabled = false;
@@ -1823,7 +1815,7 @@
     drag.picker = el('div', { class: 'kc-picker', 'aria-hidden': 'true' }, copies.map(function (k, i) {
       var pic = el('span', { class: 'kt-pic r-' + c.rarity });
       pic.appendChild(window.Cards.art(c.code));
-      return el('div', { class: 'kc-pick', 'data-pick': String(i) }, [pic, el('span', { class: 'kc-pick-no', text: '№' + k.serial + (k.slot ? ' ★' : '') })]);
+      return el('div', { class: 'kc-pick', 'data-pick': String(i) }, [pic, el('span', { class: 'kc-pick-no', text: 'Копия ' + (i + 1) + (k.slot ? ' ★' : '') })]);
     }));
     document.body.appendChild(drag.picker);
     // над пальцем; если не помещается сверху — под пальцем
@@ -1867,7 +1859,6 @@
     drag.copyId = copyId;
     var pic = el('span', { class: 'kt-pic r-' + c.rarity });
     pic.appendChild(window.Cards.art(c.code));
-    if (myCopies(c.card_id).length > 1) pic.appendChild(el('span', { class: 'kt-count', text: '№' + k.serial }));
     drag.ghost = el('div', { class: 'kc-ghost', 'aria-hidden': 'true' }, [pic]);
     document.body.appendChild(drag.ghost);
     place();
@@ -1878,7 +1869,6 @@
         var t = el('div', { class: 'kc-drop' + (oc ? ' r-' + oc.rarity : ''), 'data-drop': String(i) });
         if (oc) {
           t.appendChild(window.Cards.art(oc.code));
-          t.appendChild(el('span', { class: 'kt-count', text: '№' + s.serial }));   // номер копии на полке
         } else t.textContent = '+';
         return t;
       }));
@@ -2005,9 +1995,9 @@
       setTimeout(function () { showResult(card); }, reduce ? 0 : 650);
     }
     // номер под карточкой: «№2 из 4», единственная в тираже, из пака — «№7/6 · сверх тиража»
-    function serialText() {
-      if (res.serial > res.copies) return 'из пака · №' + res.serial + '/' + res.copies + ', сверх тиража';
-      return res.copies === 1 ? 'единственная в тираже' : '№' + res.serial + ' из ' + res.copies;
+    function serialText() {   // номер копии не показываем — только тираж и «из пака»
+      if (res.serial > res.copies) return 'из пака';
+      return res.copies === 1 ? 'единственная в тираже' : 'тираж ' + res.copies;
     }
     // Результат: «Новая карточка» или «Повтор · теперь ×3», редкость, прогресс альбома,
     // «В коллекцию», «На витрину», «Открыть ещё за N» (не хватает монет — неактивна) или «Открыть ещё пак».

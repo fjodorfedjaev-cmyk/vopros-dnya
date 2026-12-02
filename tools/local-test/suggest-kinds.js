@@ -48,6 +48,7 @@ const mine = [
   await p.locator('.bn-item', { hasText: 'Профиль' }).click();
   await p.waitForSelector('.adm-link');
   ok('в Профиле кнопка «Админ» со значком 4 (все ждущие)', (await p.locator('#adm-badge').innerText()).trim() === '4');
+  await p.evaluate(() => localStorage.setItem('adm-tab', 'sug'));
   await p.locator('.adm-link').click();
   await p.waitForSelector('#sug-admin .sug-item');
   await B.sleep(300);
@@ -63,14 +64,17 @@ const mine = [
   await p.locator('#adm-sug .segment button', { hasText: 'Выбор' }).click();
   await B.sleep(200);
   ok('«Выбор»: в очереди 1 с 4 вариантами', await p.locator('#sug-admin .sug-item').count() === 1 && await p.locator('#sug-admin .sug-opts input').count() === 4);
-  ok('на странице «Админ» — «Открыть проверку паков» и тестовые комнаты Дурак / Покер / Верю',
-    await p.getByRole('button', { name: 'Открыть проверку паков' }).count() === 1
-    && (await p.locator('.adm-card .co-play-acts button').allInnerTexts()).join('/') === 'Дурак/Покер/Верю — не верю');
+  await p.locator('.adm-tab', { hasText: 'Паки' }).click(); await B.sleep(200);
+  const pvBtn = await p.getByRole('button', { name: 'Открыть проверку паков' }).count();
+  await p.locator('.adm-tab', { hasText: 'Тестовые комнаты' }).click(); await B.sleep(200);
+  ok('в «Админ»: раздел «Паки» — «Открыть проверку паков», раздел «Тестовые комнаты» — Дурак / Покер / Верю',
+    pvBtn === 1 && (await p.locator('.adm-card .co-play-acts button').allInnerTexts()).join('/') === 'Дурак/Покер/Верю — не верю');
   await p.locator('.adm-card .co-play-acts button', { hasText: 'Дурак' }).click();
   await p.waitForSelector('.dk-test-chip[aria-pressed="true"]', { timeout: 8000 });
   ok('«Дурак» со страницы «Админ» → форма новой комнаты в тестовом режиме', await p.getByRole('button', { name: 'Открыть тестовую комнату' }).count() === 1);
   await p.evaluate(() => window.AppAPI.go('admin'));
-  await p.waitForSelector('#adm-sug');
+  await p.waitForSelector('.adm-tabs');
+  await p.locator('.adm-tab', { hasText: 'Паки' }).click(); await B.sleep(200);
   await p.getByRole('button', { name: 'Открыть проверку паков' }).click();
   await B.sleep(1500);
   const hasPack = q(`select count(*) from public.cards where rarity = 'pack'`) !== '0';

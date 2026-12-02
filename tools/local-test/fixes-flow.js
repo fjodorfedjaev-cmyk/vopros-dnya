@@ -124,15 +124,18 @@ async function toColl(p, mode) {
   // 6. M (админ): «Админ» и «Модерация» в Профиле, страница, тестовая комната, проверка паков
   const M = await login(browser, 'M');
   await tab(M, 'Профиль'); await M.waitForSelector('.adm-link', { timeout: 15000 });
-  ok(await M.locator('.mod-link', { hasText: 'Модерация' }).count() === 1, '6 у M в Профиле «Модерация» и «Админ»');
+  ok(await M.locator('.mod-link', { hasText: 'Модерация' }).count() === 0 && (await M.locator('.adm-link').innerText()).startsWith('Админ'), '6 у M в Профиле одна кнопка «Админ» (без отдельной «Модерации»)');
+  await M.evaluate(() => localStorage.setItem('adm-tab', 'sug'));
   await M.locator('.adm-link').click();
   await M.waitForSelector('#adm-sug', { timeout: 15000 }); await sleep(500);
   await shot(M, '6_admin');
   ok(/«Свои вопросы» на проверке/.test(await M.locator('#adm-sug').textContent()), '6 страница «Админ»: «Свои вопросы» на проверке');
+  await M.locator('.adm-tab', { hasText: 'Тестовые комнаты' }).click();
   await M.locator('.adm-card .co-play-acts button', { hasText: 'Дурак' }).click();
   await M.waitForSelector('.dk-test-chip[aria-pressed="true"]', { timeout: 15000 });
   ok(await M.getByRole('button', { name: 'Открыть тестовую комнату' }).count() === 1, '6 «Дурак» из «Админ» — форма тестовой комнаты');
-  await api(M, `window.AppAPI.go('admin'); return 1;`); await M.waitForSelector('#adm-sug', { timeout: 15000 });
+  await api(M, `window.AppAPI.go('admin'); return 1;`); await M.waitForSelector('.adm-tabs', { timeout: 15000 });
+  await M.locator('.adm-tab', { hasText: 'Паки' }).click();
   await M.getByRole('button', { name: 'Открыть проверку паков' }).click(); await sleep(2500);
   const pv = await M.locator('section.kpv').count(), pvToast = await M.locator('.toast').innerText().catch(() => '');
   ok(pv === 1 || /Проверка паков недоступна/.test(pvToast), '6 «Открыть проверку паков»: ' + (pv ? 'режим проверки' : pvToast));

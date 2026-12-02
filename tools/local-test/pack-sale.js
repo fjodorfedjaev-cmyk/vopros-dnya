@@ -101,7 +101,7 @@ async function toColl(p) {
   const before = q(`select (select count(*) from public.card_copies) || '/' || (select coalesce(sum(amount), 0) from public.points_ledger) || '/' || (select count(*) from public.card_events)`);
   await p.reload(); await p.waitForSelector('.bn-item'); await toColl(p);
   await p.locator('.bn-item', { hasText: 'Профиль' }).click(); await p.locator('.adm-link').click();   // вход — страница «Админ»
-  await p.getByRole('button', { name: 'Открыть проверку паков' }).click(); await p.waitForSelector('section.kpv', { timeout: 8000 }); await B.sleep(400);
+  await p.locator('.adm-tab', { hasText: 'Паки' }).click(); await p.getByRole('button', { name: 'Открыть проверку паков' }).click(); await p.waitForSelector('section.kpv', { timeout: 8000 }); await B.sleep(400);
   await p.locator('.kpv-chip', { hasText: '0' }).first().click(); await B.sleep(300);
   ok('проверка, подарок 0: покупка 1-й недели', await p.locator('.ko-buy').count() === 1);
   await p.locator('.ko-buy .ko-open').click(); await B.sleep(1300);
