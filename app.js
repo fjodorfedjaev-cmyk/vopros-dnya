@@ -9,7 +9,7 @@
   var root = document.getElementById('app');
   var sb = null;
   // Версия правил и политики: пишется в аккаунт при регистрации вместе с галочкой «16+».
-  var TERMS_VERSION = '2026-11-30';
+  var TERMS_VERSION = '2026-12-02';   // редакция Правил и Политики, которую принимают при регистрации (и плашка «Мы обновили…»)
   // Адрес сайта для ссылок из писем — из config.js (SITE_URL). На другом адресе (локальная проверка) — текущая страница.
   function siteUrl() {
     var here = location.origin + location.pathname.replace(/[^\/]*$/, '');
@@ -1269,13 +1269,13 @@
   async function checkFriendNotices() {
     if (S.stage !== 'app' || document.querySelector('.fr-notice')) return;
     var r;
-    try { r = await sb.rpc('friend_notices'); } catch (e) { return; }
-    if (!r || r.error || !(r.data || []).length || S.stage !== 'app') return;
+    try { r = await sb.rpc('friend_notices'); } catch (e) { checkDocsNotice(); return; }
+    if (!r || r.error || !(r.data || []).length || S.stage !== 'app') { checkDocsNotice(); return; }
     var list = r.data, first = list[0];
     var text = list.length === 1 ? 'Тебе пришла заявка в друзья от ' + (first.name || 'участника')
       : 'Тебе пришли заявки в друзья: ' + (first.name || 'участник') + ' и ещё ' + (list.length - 1);
     var box = el('div', { class: 'fr-notice', role: 'status' });
-    function done() { box.remove(); sb.rpc('friend_notices_seen').then(function () {}, function () {}); }
+    function done() { box.remove(); sb.rpc('friend_notices_seen').then(function () {}, function () {}); setTimeout(checkDocsNotice, 300); }
     box.append(
       avTag(avatar(first.name, first.color, true, first.avatar), first.sender),
       el('span', { class: 'fr-notice-t', text: text }),
@@ -1286,6 +1286,26 @@
         switchTab('friends');
       } }),
       el('button', { type: 'button', class: 'fr-notice-x', 'aria-label': 'Закрыть', text: '×', onclick: done }));
+    document.body.appendChild(box);
+  }
+
+  // Плашка «Мы обновили Правила и Политику приватности» — один раз на устройстве (localStorage docs-seen = TERMS_VERSION).
+  // Повторного согласия не нужно. Кто при регистрации уже принял эту редакцию (terms_version в аккаунте), плашку не видит.
+  // Показывается после плашки о заявках в друзья (обе — сверху, по очереди).
+  function checkDocsNotice() {
+    if (S.stage !== 'app' || document.querySelector('.fr-notice')) return;
+    try { if (localStorage.getItem('docs-seen') === TERMS_VERSION) return; } catch (e) { return; }
+    function mark() { try { localStorage.setItem('docs-seen', TERMS_VERSION); } catch (e) { /* ничего */ } }
+    var meta = (S.session && S.session.user && S.session.user.user_metadata) || {};
+    if (meta.terms_version && meta.terms_version >= TERMS_VERSION) { mark(); return; }
+    var box = el('div', { class: 'fr-notice docs-notice', role: 'status' });
+    function done() { box.remove(); mark(); }
+    box.append(
+      el('span', { class: 'fr-notice-t' }, [
+        'Мы обновили ', el('a', { href: 'rules.html', target: '_blank', rel: 'noopener', text: 'Правила' }),
+        ' и ', el('a', { href: 'privacy.html', target: '_blank', rel: 'noopener', text: 'Политику приватности' }),
+        ' — редакция от 2 декабря 2026 г. Суть правил не изменилась: текст стал подробнее и точнее.']),
+      el('button', { type: 'button', class: 'btn primary fr-notice-go', text: 'Понятно', onclick: done }));
     document.body.appendChild(box);
   }
 

@@ -13,7 +13,7 @@ async function phone(browser, uid, errors, opts) {
   await ctx.addInitScript(([u, mode]) => {
     localStorage.setItem('mock-user', u);
     localStorage.setItem('install-hint-seen', '1');   // без подсказок «установить» и «уведомления»
-    localStorage.setItem('push-hint-seen', '1');
+    localStorage.setItem('push-hint-seen', '1'); localStorage.setItem('docs-seen', '2026-12-02');
     if (mode) localStorage.setItem('game-mode', mode);
   }, [uid, opts.mode || null]);
   // режим установленного приложения (PWA): сайт смотрит на display-mode: standalone / navigator.standalone

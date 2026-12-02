@@ -31,7 +31,7 @@ async function tokens(email) { const r = await rest('/rest/v1/rpc/_test_tokens',
 const verifyLink = (token) => `${URL_}/auth/v1/verify?token=${token}&type=signup&redirect_to=${encodeURIComponent(SITE + '?auth=signup')}`;
 async function ctxNew(browser, who) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] });
-  await ctx.addInitScript(() => { localStorage.setItem('install-hint-seen', '1'); localStorage.setItem('push-hint-seen', '1'); localStorage.setItem('game-mode', 'sector'); });
+  await ctx.addInitScript(() => { localStorage.setItem('install-hint-seen', '1'); localStorage.setItem('push-hint-seen', '1'); localStorage.setItem('docs-seen', '2026-12-02'); localStorage.setItem('game-mode', 'sector'); });
   await ctx.route('**/config.js*', r => r.fulfill({ contentType: 'text/javascript', body: CONFIG }));
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(who + ': ' + e.message));
