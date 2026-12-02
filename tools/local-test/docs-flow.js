@@ -1,4 +1,4 @@
-// Выкладка D (02.12.2026): Правила и Политика приватности (редакция № 1 от 2 декабря 2026 г.) и плашка «Мы обновили…».
+// Выкладка D (02.12.2026): Правила и Политика приватности (редакция № 1 от 2 декабря 2026 г.) и плашка «Мы переписали…».
 // ТОЛЬКО тестовый проект Supabase. Перед запуском — docs-reset.sql, после — docs-after.sql.
 // 1) rules.html / privacy.html: заголовок, редакция, разделы 1…11 / 1…14 по порядку, ссылки содержания ведут на разделы,
 //    почта поддержки — ссылкой, сторонних адресов нет, нет прокрутки вбок на телефоне.
@@ -77,7 +77,7 @@ const rpc = (p, n, a) => p.evaluate(async ([n, a]) => { const r = await window.A
   await B.locator('.fr-notice-x').click();
   await B.waitForSelector('.docs-notice', { timeout: 5000 });
   const dn = await B.evaluate(() => { const b = document.querySelector('.docs-notice'); return { t: b.textContent, links: [...b.querySelectorAll('a')].map(a => a.getAttribute('href')) }; });
-  ok(/Мы обновили Правила и Политику приватности — редакция от 2 декабря 2026 г\./.test(dn.t) && dn.links.join() === 'rules.html,privacy.html', 'B: закрыл заявку — плашка «Мы обновили…» со ссылками на оба документа');
+  ok(/^Мы переписали Правила и Политику приватности подробнее\. Почитать — внизу Профиля\.Понятно$/.test(dn.t.trim()) && !/Суть правил/.test(dn.t) && dn.links.join() === 'rules.html,privacy.html', 'B: закрыл заявку — плашка «Мы переписали Правила и Политику приватности подробнее…» со ссылками на оба документа');
   await B.screenshot({ path: __dirname + '/shots/docs_notice.png' });
   await B.locator('.docs-notice .fr-notice-go').click();
   ok(await B.locator('.docs-notice').count() === 0 && await B.evaluate(() => localStorage.getItem('docs-seen')) === '2026-12-02', 'B: «Понятно» — плашки нет, отметка на устройстве');

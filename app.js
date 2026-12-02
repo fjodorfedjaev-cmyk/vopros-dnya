@@ -9,7 +9,7 @@
   var root = document.getElementById('app');
   var sb = null;
   // Версия правил и политики: пишется в аккаунт при регистрации вместе с галочкой «16+».
-  var TERMS_VERSION = '2026-12-02';   // редакция Правил и Политики, которую принимают при регистрации (и плашка «Мы обновили…»)
+  var TERMS_VERSION = '2026-12-02';   // редакция Правил и Политики, которую принимают при регистрации (и плашка «Мы переписали…»)
   // Адрес сайта для ссылок из писем — из config.js (SITE_URL). На другом адресе (локальная проверка) — текущая страница.
   function siteUrl() {
     var here = location.origin + location.pathname.replace(/[^\/]*$/, '');
@@ -1289,7 +1289,7 @@
     document.body.appendChild(box);
   }
 
-  // Плашка «Мы обновили Правила и Политику приватности» — один раз на устройстве (localStorage docs-seen = TERMS_VERSION).
+  // Плашка «Мы переписали Правила и Политику приватности подробнее» — один раз на устройстве (localStorage docs-seen = TERMS_VERSION).
   // Повторного согласия не нужно. Кто при регистрации уже принял эту редакцию (terms_version в аккаунте), плашку не видит.
   // Показывается после плашки о заявках в друзья, перед «Что нового» (все — сверху, по очереди).
   function checkDocsNotice() {
@@ -1304,9 +1304,9 @@
     function done() { box.remove(); mark(); setTimeout(checkWhatsNew, 300); }
     box.append(
       el('span', { class: 'fr-notice-t' }, [
-        'Мы обновили ', el('a', { href: 'rules.html', target: '_blank', rel: 'noopener', text: 'Правила' }),
+        'Мы переписали ', el('a', { href: 'rules.html', target: '_blank', rel: 'noopener', text: 'Правила' }),
         ' и ', el('a', { href: 'privacy.html', target: '_blank', rel: 'noopener', text: 'Политику приватности' }),
-        ' — редакция от 2 декабря 2026 г. Суть правил не изменилась: текст стал подробнее и точнее.']),
+        ' подробнее. Почитать — внизу Профиля.']),
       el('button', { type: 'button', class: 'btn primary fr-notice-go', text: 'Понятно', onclick: done }));
     document.body.appendChild(box);
   }
