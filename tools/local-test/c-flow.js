@@ -111,7 +111,7 @@ async function toColl(p, mode) {
   await M.locator('.adm-tab', { hasText: 'Приглашения' }).click(); await sleep(1500);
   const invTxt = await M.locator('#app').innerText();
   await shot(M, '5_invites');
-  ok(modBtn === 0 && tabsTxt === 'Свои вопросы/Паки/Тестовые комнаты/Жалобы/Журнал решений/Приглашения' && sub === 'Открытые/Решённые'
+  ok(modBtn === 0 && tabsTxt === 'Свои вопросы/Что нового/Паки/Тестовые комнаты/Жалобы/Журнал решений/Приглашения' && sub === 'Открытые/Решённые'
      && /Ограничения/.test(logTxt) && /Приглашени/.test(invTxt),
     '5 у M одна кнопка «Админ», разделы: ' + tabsTxt + '; «Жалобы» — ' + sub + '; «Журнал решений» с «Ограничениями»; «Приглашения» открываются');
   ok(await B.locator('.adm-link').count() === 0 && (await rpcv(B, 'mod_reports', { p_status: 'open' })).err, '5 у B нет «Админ»; mod_reports прямым запросом — отказ');

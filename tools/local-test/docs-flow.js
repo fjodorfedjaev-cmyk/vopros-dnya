@@ -72,7 +72,7 @@ const rpc = (p, n, a) => p.evaluate(async ([n, a]) => { const r = await window.A
   const fr = await rpc(C, 'friend_request', { p_user: B_ID });
   ok(!fr.err, 'C отправил заявку B' + (fr.err ? ' (' + fr.err + ')' : ''));
   const B = await context(browser, 'B'); await login(B, 'B');
-  await B.waitForSelector('.fr-notice', { timeout: 10000 });
+  await B.waitForSelector('.fr-notice:not(.wn-notice)', { timeout: 10000 });
   ok(await B.locator('.fr-notice:not(.docs-notice)').count() === 1 && await B.locator('.docs-notice').count() === 0, 'B: сначала плашка о заявке, о документах — пока нет');
   await B.locator('.fr-notice-x').click();
   await B.waitForSelector('.docs-notice', { timeout: 5000 });
@@ -82,7 +82,7 @@ const rpc = (p, n, a) => p.evaluate(async ([n, a]) => { const r = await window.A
   await B.locator('.docs-notice .fr-notice-go').click();
   ok(await B.locator('.docs-notice').count() === 0 && await B.evaluate(() => localStorage.getItem('docs-seen')) === '2026-12-02', 'B: «Понятно» — плашки нет, отметка на устройстве');
   await B.reload(); await B.waitForSelector('.bn-item', { timeout: 25000 }); await sleep(2500);
-  ok(await B.locator('.fr-notice').count() === 0, 'B: после перезагрузки — ни одной плашки');
+  ok(await B.locator('.fr-notice:not(.wn-notice)').count() === 0, 'B: после перезагрузки — ни плашки о заявке, ни о документах');
 
   // 3. D — эта редакция уже принята при регистрации: плашки нет
   const D = await context(browser, 'D'); await login(D, 'D'); await sleep(2500);
