@@ -65,29 +65,36 @@ async function companyTab(p) {
   await C.waitForSelector('.rt-card', { timeout: 15000 });
   const soonF = await C.locator('.rt-card').innerText();
   await companyTab(C);
-  const soonC = await C.locator('.co-body .fr-soon').innerText();
-  ok(/Рейтинг среди друзей/.test(soonF) && /Рейтинг компании/.test(soonC) && /когда будешь в компании/i.test(soonC) && await C.locator('.co-create').count() === 1,
-    '1 «Друзья» / «Компания»: рейтинг друзей есть; без компании — «Создать компанию» и «Рейтинг компании — появится, когда будешь в компании»');
+  await C.waitForSelector('.co-intro', { timeout: 15000 });
+  const soonC = await C.locator('.co-body').innerText();
+  ok(/Рейтинг друзей/.test(soonF) && /Собери свою компанию/.test(soonC) && /только в одной компании/.test(soonC) && !/Рейтинг компании/.test(soonC)
+      && await C.locator('.co-create').count() === 0 && await C.locator('.co-intro button:has-text("Создать компанию")').count() === 1,
+    '1 «Друзья» / «Компания»: рейтинг друзей есть; без компании — «Собери свою компанию», «Создать» / «Вступить», рейтинга компании нет, поле названия скрыто');
   await shot(C, '1_empty');
 
   // 2. A создаёт и переименовывает
   await companyTab(A);
+  await A.click('.co-intro button:has-text("Создать компанию")');
   await A.fill('#co-name', 'Тестовая   компания');
   await A.click('.co-create button[type=submit]');
   await A.waitForSelector('.co-head', { timeout: 15000 });
-  await A.click('.co-owner-acts button:has-text("Переименовать")');
+  await A.click('.co-head .fr-more .fr-ibtn');
+  await A.click('.fr-menu .menu-item:has-text("Переименовать")');
   await A.fill('.co-rename input', 'Наша компания');
   await A.click('.co-rename button[type=submit]');
   await A.waitForSelector('.co-name:has-text("Наша компания")', { timeout: 15000 });
   const headA = await A.locator('.co-head').innerText();
-  ok(/1 из 20/.test(headA) && /ты владелец/.test(headA) && /\?company=[0-9a-f]{16}/.test(headA), '2 A создал компанию и переименовал; «1 из 20», «ты владелец», ссылка видна владельцу');
+  await A.click('.co-body button:has-text("Пригласить участника")');
+  await A.waitForSelector('.fr-sheet .co-link', { timeout: 10000 });
+  const linkA = await A.locator('.fr-sheet .co-link').innerText();
+  ok(/1 из 20 участников/.test(headA) && /ты владелец/.test(headA) && /\?company=[0-9a-f]{16}/.test(linkA), '2 A создал компанию и переименовал; «1 из 20 участников», «ты владелец», ссылка — в окне «Пригласить участника» (видит владелец)');
   await shot(A, '2_owner');
 
   // 3. A зовёт друга C из списка → C видит приглашение во «Друзьях» → экран с предупреждением → «Вступить»
-  await A.click('.co-invite button:has-text("Позвать друзей")');
-  await A.waitForSelector('.co-invite .fr-row:has-text("' + U.C.name + '") button:has-text("Позвать")', { timeout: 15000 });
-  await A.click('.co-invite .fr-row:has-text("' + U.C.name + '") button:has-text("Позвать")');
-  await A.waitForSelector('.co-invite:has-text("Ждём ответа")', { timeout: 15000 });
+  await A.waitForSelector('.fr-sheet .fr-row:has-text("' + U.C.name + '") button:has-text("Позвать")', { timeout: 15000 });
+  await A.click('.fr-sheet .fr-row:has-text("' + U.C.name + '") button:has-text("Позвать")');
+  await A.waitForSelector('.fr-sheet:has-text("Ждём ответа")', { timeout: 15000 });
+  await A.keyboard.press('Escape');
   await reload(C);
   await tab(C, 'Друзья');
   await C.click('.fr-tabs button:has-text("Друзья")');
@@ -154,7 +161,8 @@ async function companyTab(p) {
 
   // 6. Смена ссылки: старая не работает; B жалуется на компанию с экрана вступления
   await reload(A); await companyTab(A);
-  await A.click('.co-link-acts button:has-text("Поменять ссылку")');
+  await A.click('.co-head .fr-more .fr-ibtn');
+  await A.click('.fr-menu .menu-item:has-text("Поменять ссылку")');
   await sleep(1500);
   const code2 = (await rpcv(A, 'my_company')).join_code;
   const oldP = await rpcv(B, 'company_preview', { p_code: code });
@@ -203,21 +211,24 @@ async function companyTab(p) {
   await rpcv(D, 'set_answer_visibility', { p_answer: (await myAnswer(D, U.D.id)).id, p_visibility: 'company' });
   await rpcv(C, 'set_answer_visibility', { p_answer: (await myAnswer(C, U.C.id)).id, p_visibility: 'company' });
   await companyTab(A);
-  await A.click('.co-leave button:has-text("Выйти из компании")');
-  await A.waitForSelector('.co-create', { timeout: 15000 });
+  await A.click('.co-head .fr-more .fr-ibtn');
+  await A.click('.fr-menu .menu-item:has-text("Выйти из компании")');
+  await A.waitForSelector('.co-intro', { timeout: 15000 });
   const cco = await rpcv(C, 'my_company');
   ok(cco && cco.is_owner === true && (await myAnswer(A, U.A.id)).visibility === 'private' && await seeAnswersOf(C, U.A.id) === 0,
     '9 владелец A вышел: владелец — C (вступил раньше D); ответ A стал «Только я», C его больше не видит');
 
   // 10. C исключает D; D — «Только я»
   await reload(C); await companyTab(C);
-  await C.locator('.fr-row', { hasText: U.D.name }).locator('button:has-text("Исключить")').click();
+  await C.locator('.fr-row', { hasText: U.D.name }).locator('.fr-more .fr-ibtn').click();
+  await C.click('.fr-menu .menu-item:has-text("Исключить")');
   await C.waitForSelector('.co-head:has-text("1 из 20")', { timeout: 15000 });
   ok((await myAnswer(D, U.D.id)).visibility === 'private' && (await rpcv(D, 'my_company')) === null, '10 владелец C исключил D: D не в компании, его ответ «Только я»');
 
   // 11. C выходит последним → компании нет
-  await C.click('.co-leave button:has-text("Выйти из компании")');
-  await C.waitForSelector('.co-create', { timeout: 15000 });
+  await C.click('.co-head .fr-more .fr-ibtn');
+  await C.click('.fr-menu .menu-item:has-text("Выйти из компании")');
+  await C.waitForSelector('.co-intro', { timeout: 15000 });
   const gone = await rpcv(B, 'company_preview', { p_code: code2 });
   ok((await myAnswer(C, U.C.id)).visibility === 'private' && gone && gone.err === 'company_not_found', '11 последний вышел — компании нет, его ответы «Только я»');
   await shot(C, '11_after');

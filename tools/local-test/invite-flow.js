@@ -111,12 +111,14 @@ async function finishJoin(p, name) {
     const A = await login(browser, 'A', U.A.email, U.A.pass);
     await tab(A, 'Друзья');
     await A.click('.fr-tabs button:has-text("Друзья")');
-    await A.waitForSelector('.inv-card .co-link', { timeout: 15000 });
-    const link = (await A.locator('.inv-card .co-link').innerText()).trim();
     await A.click('.fr-invite');
+    await A.waitForSelector('.fr-sheet .co-link', { timeout: 15000 });
+    const link = (await A.locator('.fr-sheet .co-link').innerText()).trim();
+    await A.click('.fr-sheet .inv-share');
     await sleep(800);
     const clip = await A.evaluate(() => navigator.clipboard.readText()).catch(() => '');
-    ok(/\?invite=[0-9a-f]{12}$/.test(link) && clip.includes(link), '2 у A — личная ссылка; «Пригласить друга» копирует её с приветствием');
+    ok(/\?invite=[0-9a-f]{12}$/.test(link) && clip.includes(link), '2 у A — личная ссылка в окне «Пригласи друга»; «Поделиться ссылкой» копирует её с приветствием');
+    await A.keyboard.press('Escape');
     await shot(A, '2_my_link');
     const own = await rpcv(A, 'invite_preview', { p_code: link.split('invite=')[1] });
     ok(own && own.me === true, '2 своя ссылка — «это твоя»');
@@ -194,9 +196,10 @@ async function finishJoin(p, name) {
     const A = await login(browser, 'A', U.A.email, U.A.pass);
     await tab(A, 'Друзья');
     await A.click('.fr-tabs button:has-text("Друзья")');
-    await A.waitForSelector('.inv-card .fr-row', { timeout: 15000 });
-    const card = await A.locator('.inv-card').innerText();
-    ok(/награда выдана · \+300/.test(card) && /ждём ответов/.test(card), '7 у A в «Моих приглашениях»: один — «награда выдана · +300», второй — «ждём ответов»');
+    await A.click('.fr-invite');
+    await A.waitForSelector('.fr-sheet .inv-list .fr-row', { timeout: 15000 });
+    const card = await A.locator('.fr-sheet').innerText();
+    ok(/награда получена · \+300/.test(card) && /ждём ответа|ответил 1 день/.test(card), '7 у A в окне «Пригласи друга»: один — «награда получена · +300», второй — «ждём ответа»');
     await shot(A, '7_invites');
 
     // 8. Модератор: «Приглашения», отключить награды A → журнал

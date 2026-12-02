@@ -86,13 +86,13 @@ const tab = (p, name) => p.locator('.bn-item', { hasText: name }).click();
   const week = await A.locator('.rt-card').innerText();
   const meRow = await A.locator('.rt-card .rt-row.me').innerText();
   await shot(A, '4_rating_week');
-  await A.click('.rt-card .rt-seg button:has-text("За всё время")');
+  await A.click('.rt-card .rt-seg button:has-text("Всё время")');
   await sleep(1500);
   const all = await A.locator('.rt-card').innerText();
   const rt = await rpcv(A, 'xp_rating', { p_scope: 'friends', p_period: 'all' });
   const names = (rt.items || []).map(r => r.name);
-  ok(/Рейтинг среди друзей/.test(week) && /ты/.test(meRow) && names.includes(U.B.name) && names.includes(U.A.name) && /За всё время/.test(all),
-    '4 у A рейтинг друзей: ' + names.join(', ') + '; своя строка выделена; «За неделю» / «За всё время»');
+  ok(/Рейтинг друзей/.test(week) && /ты/.test(meRow) && names.includes(U.B.name) && names.includes(U.A.name) && /Всё время/.test(all),
+    '4 у A рейтинг друзей: ' + names.join(', ') + '; своя строка выделена; «Неделя» / «Всё время»');
   const bad = await rpcv(A, 'xp_rating', { p_scope: 'everyone', p_period: 'all' });
   ok(bad && bad.err === 'bad_scope', '4 общего рейтинга всех участников нет (bad_scope)');
 

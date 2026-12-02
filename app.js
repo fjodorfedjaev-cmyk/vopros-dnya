@@ -353,7 +353,7 @@
     else if (m.indexOf('friend_unavailable') >= 0) text = 'Этого человека добавить нельзя.';
     else if (m.indexOf('request_gone') >= 0) text = 'Заявки уже нет.';
     else if (m.indexOf('search_limit') >= 0) text = 'Слишком много поисков. Попробуй через час.';
-    else if (m.indexOf('search_format') >= 0) text = 'Нужен номер: «Имя#123456» или «#123456».';
+    else if (m.indexOf('search_format') >= 0) text = 'Нужен ID: 6 цифр, например «123456» или «Имя#123456».';
     else if (m.indexOf('bad_visibility') >= 0) text = 'Такую видимость выбрать нельзя.';
     else if (m.indexOf('no_company') >= 0) text = 'Ты не в компании — «Компания» выбрать нельзя.';
     else if (m.indexOf('casino_off') >= 0) text = 'Казино сейчас выключено.';
@@ -1244,7 +1244,7 @@
     }
   }
 
-  // Мой номер #, видимость ответов по умолчанию, выбирал ли уже (экран первого выбора).
+  // Мой ID (#), видимость ответов по умолчанию, выбирал ли уже (экран первого выбора).
   async function loadExtra() {
     try {
       var r = await sb.rpc('my_profile_extra');
@@ -4118,7 +4118,7 @@
         S.extra.answer_visibility = v; S.extra.visibility_chosen = true; S.ansVis = null;
         toast('По умолчанию видят: ' + window.Friends.VIS_NAME[v]);
       }, 'По умолчанию видят'),
-      ex.tag ? el('p', { class: 'muted', text: 'Мой номер: ' + (S.profile.display_name || '') + '#' + ex.tag }) : null
+      ex.tag ? el('p', { class: 'muted', text: 'Мой ID: ' + (S.profile.display_name || '') + '#' + ex.tag }) : null
     ]) : null;
     return [stats[0], xpCard()].concat(modBits).concat(shelf)
       .concat([el('h2', { class: 'sect-title', text: 'Настройки профиля' }), form, visCard, pushCard()].filter(Boolean))
