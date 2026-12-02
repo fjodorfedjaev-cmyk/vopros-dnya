@@ -2961,3 +2961,5 @@ body.pf-lock { overflow: hidden; }
 .co-start .btn { padding: 8px 10px; font-size: 14px; white-space: nowrap; }
 .fr-menu { z-index: 40; }
 .fr-menu.up { top: auto; bottom: 46px; }
+.fr-page .msg:empty, .fr-sheet .msg:empty { display: none; }
+.co-head .co-title .muted { font-size: 14px; }
