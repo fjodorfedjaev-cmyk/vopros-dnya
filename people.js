@@ -109,7 +109,7 @@
         var c = shelf[i];
         if (!c) return el('div', { class: 'shelf shelf-empty' }, [el('span', { text: 'пусто' })]);
         var b = el('button', { type: 'button', class: 'shelf', 'aria-label': c.name + ' — крупно', onclick: function () { zoom(sheet, uid, info, d, c); } });
-        b.appendChild(window.Cards.face(c, c.serial, 'md'));
+        b.appendChild(window.Cards.face(c, null, 'md'));   // номеров копий база мини-профилю не отдаёт (from_pack — «из пака»)
         return b;
       });
       kids.push(el('section', { class: 'pf-sect' }, [
@@ -141,8 +141,8 @@
     var R = (window.Cards.RARITY || {})[c.rarity] || { name: '' };
     sheet.replaceChildren(
       el('button', { type: 'button', class: 'pf-close kc-close', 'aria-label': 'Закрыть', text: '×', onclick: close }),
-      el('div', { class: 'pf-zoom' }, [window.Cards.face(c, c.serial, 'lg')]),
-      el('p', { class: 'kb-info', text: R.name + (c.serial > c.copies ? ' · из пака' : c.copies === 1 ? ' · единственная в тираже' : ' · тираж ' + c.copies) }),
+      el('div', { class: 'pf-zoom' }, [window.Cards.face(c, null, 'lg')]),
+      el('p', { class: 'kb-info', text: R.name + (c.from_pack ? ' · из пака' : c.copies === 1 ? ' · единственная в тираже' : ' · тираж ' + c.copies) }),
       el('div', { class: 'kc-actions' }, [el('button', { type: 'button', class: 'btn', text: 'Назад', onclick: function () { draw(sheet, uid, info, d, false); } })])
     );
   }
