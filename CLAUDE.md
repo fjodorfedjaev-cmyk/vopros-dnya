@@ -15,7 +15,7 @@
 - Опыт и уровни (монеты за уровень), рейтинг среди друзей и в компании.
 - Профиль (аватарка: смайлик/буква или своя картинка), мини-профиль, push-уведомления, PWA (иконка «Солнце дня»).
 
-**Стек:** чистый HTML/CSS/JS без сборки и без npm. База — Supabase (Postgres, RLS, функции, Realtime). Edge Functions: `push` (уведомления), `duel-submit` (проверка дуэлей), `avatar` (своя картинка на аватарке). Хранилище Supabase Storage — закрытое `avatars`. Расписания — pg_cron, ключи — Vault.
+**Стек:** чистый HTML/CSS/JS без сборки и без npm. Шрифты (`fonts/`) и библиотека supabase-js (`vendor/supabase-js/`) лежат на нашем сайте — к Google Fonts и jsDelivr сайт не обращается (подробно — `docs/site.md`). База — Supabase (Postgres, RLS, функции, Realtime). Edge Functions: `push` (уведомления), `duel-submit` (проверка дуэлей), `avatar` (своя картинка на аватарке). Хранилище Supabase Storage — закрытое `avatars`. Расписания — pg_cron, ключи — Vault.
 **Хостинг:** GitHub Pages из ветки `main`, корень репозитория — **https://vopros-dnya.com/** (домен в Cloudflare, файл `CNAME`; старый адрес fjodorfedjaev-cmyk.github.io/vopros-dnya/ перекидывает сюда). Почта поддержки `support@vopros-dnya.com` — пересылка Cloudflare Email Routing.
 **Проект Supabase:** только «First prototype» (`zbjhayjnxlvmpzxpiktg`, тот же, что в `config.js`). В аккаунте есть и другой проект — «tg-kanal-bot», он к сайту **не относится**, он приостановлен и должен оставаться приостановленным: не трогать.
 **Тестовый проект Supabase:** «vopros-dnya-test» (`ksrewvctbxmyuppigmbx`) — копия устройства рабочей базы без данных друзей, только для проверок (в т.ч. входа с письмами: `tools/local-test/auth-flow.js`).
@@ -35,6 +35,7 @@
 | Жалобы, блокировки, предупреждения, страница модератора | `moderation.js` |
 | Вкладка «Друзья» (подвкладки «Друзья» / «Компания»), видимость ответа, «Пригласить» | `friends.js` |
 | Значки, своя монета, тексты гороскопа | `icons.js`, `coin.js`, `horoscope-data.js` |
+| Шрифты (OFL 1.1) и библиотека supabase-js 2.45.4 (MIT) | `fonts/` (`fonts.css`, `OFL.txt`), `vendor/supabase-js/` |
 | Правила и политика приватности (открываются без входа) | `rules.html`, `privacy.html`, `legal.css`, `legal.js` |
 | PWA: помощник (файлы не кэширует, только офлайн-страница и push), манифест | `sw.js`, `manifest.webmanifest` |
 | Миграции и тесты базы по частям | `supabase/<часть>/NN_имя.sql`, тесты `99_*.sql` |
@@ -56,7 +57,7 @@
 
 ## Версии сайта
 - Формат `ГГГГММДДx`: дата выкладки + буква по порядку за день (`20261123a` … `20261123g`). Первая выкладка нового дня — снова `a`.
-- Версия хранится **только в `index.html`**: в `?v=…` у `style.css` и у каждого `<script>` (сейчас `20261202a`; у `rules.html` / `privacy.html` — свои `?v=` на `legal.*` и `config.js`). При выкладке менять **во всех местах сразу** (иначе телефоны возьмут старый файл из кэша). Новый JS-файл подключать там же с той же `?v=`.
+- Версия хранится **только в `index.html`**: в `?v=…` у `style.css` и у каждого `<script>` (сейчас `20261202b`, у `fonts/fonts.css` и `vendor/supabase-js/supabase.js` — тоже; у `rules.html` / `privacy.html` — свои `?v=` на `legal.*` и `config.js`). При выкладке менять **во всех местах сразу** (иначе телефоны возьмут старый файл из кэша). Новый JS-файл подключать там же с той же `?v=`.
 - Иконки живут по своей отдельной метке `?v=4` (`index.html`, `manifest.webmanifest`, `sw.js`, `app.js`) — её трогать только при смене иконок.
 
 ## Важные правила

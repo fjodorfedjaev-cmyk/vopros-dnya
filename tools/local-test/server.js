@@ -3,7 +3,7 @@
 // Запуск: DB=имя_базы node server.js
 const http = require('http'), fs = require('fs'), path = require('path'), { execFile } = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..'), DB = process.env.DB || 'e2e';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 function psql(user, sql) {
   return new Promise((ok) => {
     const claims = JSON.stringify({ sub: user, role: 'authenticated' }).replace(/'/g, "''");

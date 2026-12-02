@@ -24,9 +24,8 @@ async function phone(browser, uid, errors, opts) {
       ? { matches: true, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } }
       : mm(q);
   });
-  await ctx.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ contentType: 'text/javascript', body: SHIM }));
-  await ctx.route('https://fonts.googleapis.com/**', r => r.fulfill({ contentType: 'text/css', body: '' }));
-  await ctx.route('https://fonts.gstatic.com/**', r => r.abort());
+  // библиотека Supabase (vendor/supabase-js/) подменяется заглушкой, которая ходит в локальную базу
+  await ctx.route('**/vendor/supabase-js/supabase.js*', r => r.fulfill({ contentType: 'text/javascript', body: SHIM }));
   const p = await ctx.newPage();
   const tag = opts.tag || uid.slice(0, 4);
   p.on('pageerror', e => errors.push(tag + ' ошибка страницы: ' + e.message));
