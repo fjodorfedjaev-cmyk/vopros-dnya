@@ -1291,15 +1291,17 @@
 
   // Плашка «Мы обновили Правила и Политику приватности» — один раз на устройстве (localStorage docs-seen = TERMS_VERSION).
   // Повторного согласия не нужно. Кто при регистрации уже принял эту редакцию (terms_version в аккаунте), плашку не видит.
-  // Показывается после плашки о заявках в друзья (обе — сверху, по очереди).
+  // Показывается после плашки о заявках в друзья, перед «Что нового» (все — сверху, по очереди).
   function checkDocsNotice() {
     if (S.stage !== 'app' || document.querySelector('.fr-notice')) return;
-    try { if (localStorage.getItem('docs-seen') === TERMS_VERSION) return; } catch (e) { return; }
+    var seen = false;
+    try { seen = localStorage.getItem('docs-seen') === TERMS_VERSION; } catch (e) { seen = true; }
+    if (seen) { checkWhatsNew(); return; }
     function mark() { try { localStorage.setItem('docs-seen', TERMS_VERSION); } catch (e) { /* ничего */ } }
     var meta = (S.session && S.session.user && S.session.user.user_metadata) || {};
-    if (meta.terms_version && meta.terms_version >= TERMS_VERSION) { mark(); return; }
+    if (meta.terms_version && meta.terms_version >= TERMS_VERSION) { mark(); checkWhatsNew(); return; }
     var box = el('div', { class: 'fr-notice docs-notice', role: 'status' });
-    function done() { box.remove(); mark(); }
+    function done() { box.remove(); mark(); setTimeout(checkWhatsNew, 300); }
     box.append(
       el('span', { class: 'fr-notice-t' }, [
         'Мы обновили ', el('a', { href: 'rules.html', target: '_blank', rel: 'noopener', text: 'Правила' }),
@@ -1307,6 +1309,12 @@
         ' — редакция от 2 декабря 2026 г. Суть правил не изменилась: текст стал подробнее и точнее.']),
       el('button', { type: 'button', class: 'btn primary fr-notice-go', text: 'Понятно', onclick: done }));
     document.body.appendChild(box);
+  }
+
+  // Плашка «Что нового» (whatsnew.js) — третья в очереди: заявка в друзья → документы → «Что нового».
+  function checkWhatsNew() {
+    if (S.stage !== 'app' || document.querySelector('.fr-notice')) return;
+    if (window.WhatsNew && window.WhatsNew.check) window.WhatsNew.check();
   }
 
   async function loadToday() {
@@ -3711,7 +3719,7 @@
   }
   // Разделы страницы «Админ» (с 02.12.2026 сюда же перенесена «Модерация»). Деления по ролям на экране нет —
   // права проверяет база: is_admin (вопросы, паки, тестовые комнаты), is_moderator (жалобы, журнал, приглашения).
-  var ADM_TABS = [['sug', 'Свои вопросы'], ['packs', 'Паки'], ['test', 'Тестовые комнаты'], ['reports', 'Жалобы'], ['log', 'Журнал решений'], ['invites', 'Приглашения']];
+  var ADM_TABS = [['sug', 'Свои вопросы'], ['news', 'Что нового'], ['packs', 'Паки'], ['test', 'Тестовые комнаты'], ['reports', 'Жалобы'], ['log', 'Журнал решений'], ['invites', 'Приглашения']];
   function admTab() {
     var t = S.admTab;
     if (!t) { try { t = localStorage.getItem('adm-tab'); } catch (e) { t = null; } }
@@ -3736,6 +3744,9 @@
     if (tab === 'sug') {
       body = el('section', { class: 'sect', id: 'adm-sug' });
       fillAdmSug(body);
+    } else if (tab === 'news') {
+      body = !S.sug.admin ? el('p', { class: 'empty', text: 'Записи «Что нового» ведёт админ.' })
+        : window.WhatsNew && window.WhatsNew.adminSection ? window.WhatsNew.adminSection() : el('p', { class: 'empty', text: 'Раздел не загрузился. Обнови страницу.' });
     } else if (tab === 'packs') {
       body = el('section', { class: 'card stack adm-card' }, [
         el('h3', { class: 'md-sub', text: 'Проверить паки' }),

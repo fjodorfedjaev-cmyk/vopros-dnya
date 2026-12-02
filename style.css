@@ -2837,3 +2837,37 @@ body.pf-lock { overflow: hidden; }
 .cal-day.mine::after, .cal-dot { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 .cal-day.mine::after { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); }
 .cal-note { margin: 6px 0 0; }
+/* «Что нового» (whatsnew.js): плашка, окно, раздел в «Админ» */
+.wn-notice-ic { font-size: 20px; line-height: 1; }
+.wn-sheet { max-width: 420px; width: min(100%, 420px); }
+.wn-list { display: flex; flex-direction: column; gap: 14px; max-height: min(62vh, 560px); overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.wn-day { display: flex; flex-direction: column; gap: 10px; }
+.wn-date { margin: 0; font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+.wn-item { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+.wn-title { font-size: 15px; line-height: 1.3; }
+.wn-body { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.wn-kind { display: inline-block; padding: 1px 8px; border-radius: 999px; font: 600 11px/1.6 var(--font-body); background: rgba(255, 255, 255, 0.08); color: var(--muted); }
+.wn-k-new .wn-kind, .wn-kind.wn-k-new { background: rgba(242, 120, 44, 0.16); color: var(--accent); }
+.wn-k-changed .wn-kind, .wn-kind.wn-k-changed { background: rgba(98, 160, 234, 0.16); color: #8DBBF0; }
+.wn-k-removed .wn-kind, .wn-kind.wn-k-removed { background: rgba(232, 96, 80, 0.16); color: #F08A7C; }
+.wn-k-stability .wn-kind, .wn-kind.wn-k-stability { background: rgba(120, 190, 140, 0.15); color: #93CFA3; }
+.wn-more { align-self: center; }
+.wn-rest { margin: 0; text-align: center; }
+.wn-adm-acts { flex-wrap: wrap; gap: 8px; }
+.wn-adm-list { display: flex; flex-direction: column; gap: 10px; }
+.wn-adm-row { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); }
+.wn-adm-row.is-hidden { opacity: 0.6; border-style: dashed; }
+.wn-adm-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wn-adm-body { margin: 0; }
+.wn-adm-btns { flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.wn-adm-btns .btn { min-height: 36px; padding: 6px 12px; }
+.wn-hidden-tag { font: 600 11px var(--font-mono); color: var(--err); text-transform: uppercase; letter-spacing: 0.06em; }
+.wn-edit { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--accent); }
+.wn-edit-row { display: flex; gap: 8px; }
+.wn-edit-row > * { flex: 1 1 0; min-width: 0; }
+.wn-in { width: 100%; box-sizing: border-box; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; color: var(--ink); font: inherit; }
+.wn-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.wn-check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.wn-prev { display: flex; flex-direction: column; gap: 6px; }
+.wn-prev-box { padding: 12px; border-radius: 14px; background: var(--surface); border: 1px dashed var(--line); }
+.wn-prev-box .wn-list { max-height: none; }
