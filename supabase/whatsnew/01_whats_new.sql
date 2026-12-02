@@ -43,7 +43,7 @@ create trigger whats_new_publish before insert or update on public.whats_new
   for each row execute function public.whats_new_publish();
 
 create table if not exists public.whats_new_seen (
-  user_id uuid primary key references auth.users (id) on delete cascade,
+  user_id uuid primary key references public.profiles (id) on delete cascade,
   last_id bigint not null default 0,
   seen_at timestamptz not null default now()
 );
