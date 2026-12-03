@@ -1480,6 +1480,7 @@
       S.xp = r.data;
       var card = document.getElementById('xp-card');
       if (card) card.replaceWith(xpCard());
+      updateXpChip();
       var n = r.data.new_levels;
       if (n && n.to > LV.shown) { LV.shown = n.to; showLevelUp(n); }
     }, function () { LV.busy = false; });
@@ -1516,8 +1517,61 @@
         el('div', { class: 'xp-titles' }, [el('b', { text: 'Уровень ' + x.level }), el('span', { class: 'muted', text: 'Опыт: ' + xp.toLocaleString('ru-RU') + ' · за неделю ' + Math.floor(Number(x.week_xp) || 0).toLocaleString('ru-RU') })])]),
       el('div', { class: 'xp-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(need), 'aria-valuenow': String(have), 'aria-label': 'До уровня ' + (x.level + 1) },
         [el('span', { style: 'width:' + pct.toFixed(1) + '%' })]),
-      el('p', { class: 'muted xp-next', text: have.toLocaleString('ru-RU') + ' / ' + need.toLocaleString('ru-RU') + ' до уровня ' + (x.level + 1) + ' · награда ' + x.next_reward + ' монет' })
+      el('p', { class: 'muted xp-next', text: have.toLocaleString('ru-RU') + ' / ' + need.toLocaleString('ru-RU') + ' до уровня ' + (x.level + 1) + ' · награда ' + x.next_reward + ' монет' }),
+      streakLine('xp-streak')
     ]);
+  }
+  // Серия дней: «🔥 Серия: K дней» (в Профиле и в окне шкалы уровня). Серия увеличивает опыт за ежедневные задания (до ×1,5).
+  function streakNow() { var st = myStats(); return st ? (st.current_streak || 0) : 0; }
+  function streakLine(cls) {
+    var n = streakNow();
+    return el('p', { class: 'streak-line ' + (cls || '') }, [FIRE + ' Серия: ' + n + ' ' + plural(n, 'день', 'дня', 'дней')]);
+  }
+  // Шкала опыта наверху: «Ур. N» и тонкая полоска до следующего уровня (всё из my_xp — уровень, нижний и верхний порог).
+  function xpProgress(x) {
+    var lo = Number(x.floor) || 0, hi = Number(x.next) || 100;
+    var have = Math.max(0, Math.floor(Number(x.xp) - lo)), need = Math.max(1, Math.round(hi - lo));
+    return { have: have, need: need, left: Math.max(0, need - have), pct: Math.max(0, Math.min(100, have / need * 100)) };
+  }
+  function xpChipKids(x) {
+    var pr = xpProgress(x);
+    return [el('span', { class: 'xp-chip-l', text: 'Ур. ' + x.level }),
+      el('span', { class: 'xp-mini', 'aria-hidden': 'true' }, [el('span', { style: 'width:' + pr.pct.toFixed(1) + '%' })])];
+  }
+  function updateXpChip() {
+    var c = document.getElementById('xp-chip');
+    if (!c) return;
+    var x = S.xp;
+    c.hidden = !x;
+    if (!x) return;
+    var pr = xpProgress(x);
+    c.replaceChildren.apply(c, xpChipKids(x));
+    c.setAttribute('aria-label', 'Уровень ' + x.level + ', до уровня ' + (x.level + 1) + ' осталось ' + pr.left + ' опыта. Подробнее');
+    c.setAttribute('title', 'Уровень ' + x.level + ' · ' + pr.have + ' / ' + pr.need);
+  }
+  // Окно по нажатию на шкалу: уровень, сколько до следующего, серия и что она даёт.
+  function xpSheet() {
+    var x = S.xp;
+    if (!x) { checkLevel(true); return; }
+    var pr = xpProgress(x);
+    var ov = el('div', { class: 'kc-overlay pf-overlay md-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Уровень и серия' });
+    var sheet = el('div', { class: 'pf md-sheet xp-sheet' });
+    function onKey(ev) { if (ev.key === 'Escape') { ev.stopPropagation(); close(); } }
+    function close() { document.removeEventListener('keydown', onKey, true); ov.remove(); if (!document.querySelector('.kc-overlay')) document.body.classList.remove('pf-lock'); }
+    document.addEventListener('keydown', onKey, true);
+    ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
+    sheet.append(
+      el('button', { type: 'button', class: 'pf-close kc-close', 'aria-label': 'Закрыть', text: '×', onclick: close }),
+      el('div', { class: 'xp-sheet-head' }, [el('span', { class: 'lvl-badge small', 'aria-hidden': 'true', text: String(x.level) }),
+        el('div', { class: 'xp-titles' }, [el('b', { text: 'Уровень ' + x.level }),
+          el('span', { class: 'muted', text: pr.left.toLocaleString('ru-RU') + ' ' + plural(pr.left, 'опыт', 'опыта', 'опыта') + ' до уровня ' + (x.level + 1) })])]),
+      el('div', { class: 'xp-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(pr.need), 'aria-valuenow': String(pr.have), 'aria-label': 'До уровня ' + (x.level + 1) },
+        [el('span', { style: 'width:' + pr.pct.toFixed(1) + '%' })]),
+      el('p', { class: 'muted xp-next', text: pr.have.toLocaleString('ru-RU') + ' / ' + pr.need.toLocaleString('ru-RU') + ' · за уровень ' + (x.level + 1) + ' — ' + x.next_reward + ' монет' }),
+      streakLine('xp-sheet-streak'),
+      el('p', { class: 'muted small xp-sheet-note', text: 'Серия увеличивает опыт за ежедневные задания — до ×1,5.' }),
+      el('div', { class: 'kc-actions' }, [el('button', { type: 'button', class: 'btn', text: 'Профиль', onclick: function () { close(); go('profile'); } })]));
+    ov.appendChild(sheet); document.body.appendChild(ov); document.body.classList.add('pf-lock');
   }
   async function loadPoints() {
     applyPoints(await sb.rpc('my_points'));
@@ -1586,14 +1640,11 @@
     S.channel = null;
   }
 
+  // Раньше наверху была серия дней; теперь там шкала опыта, а серия — в её окне и в Профиле (строка в карточке уровня).
   function updateStreakChip() {
-    var c = document.getElementById('streak-chip');
-    if (!c) return;
-    var st = myStats();
-    var n = st ? st.current_streak : 0;
-    c.hidden = !n;
-    setText(c, FIRE + ' ' + n);
-    c.setAttribute('title', 'Серия: ' + n + ' ' + plural(n, 'день', 'дня', 'дней') + ' подряд');
+    updateXpChip();
+    var line = document.querySelector('.xp-card .xp-streak');
+    if (line) line.replaceWith(streakLine('xp-streak'));
   }
 
   // Тихое обновление: подтягивает новые ответы и смену дня, не трогая поле, в котором человек печатает.
@@ -2180,14 +2231,14 @@
 
   function header() {
     var tabs = TABS;
-    var st = myStats();
-    var n = st ? st.current_streak : 0;
-    var chip = el('button', {
-      type: 'button', id: 'streak-chip', class: 'streak-chip',
-      title: 'Серия: ' + n + ' ' + plural(n, 'день', 'дня', 'дней') + ' подряд',
-      text: FIRE + ' ' + n, onclick: function () { go('profile'); }
-    });
-    chip.hidden = !n;
+    // Шкала опыта и уровня (вместо серии дней); нажатие — окно «Уровень N», сколько до следующего, серия.
+    var chip = el('button', { type: 'button', id: 'xp-chip', class: 'streak-chip xp-chip', onclick: xpSheet }, S.xp ? xpChipKids(S.xp) : []);
+    chip.hidden = !S.xp;
+    if (S.xp) {
+      var pr0 = xpProgress(S.xp);
+      chip.setAttribute('aria-label', 'Уровень ' + S.xp.level + ', до уровня ' + (S.xp.level + 1) + ' осталось ' + pr0.left + ' опыта. Подробнее');
+      chip.setAttribute('title', 'Уровень ' + S.xp.level + ' · ' + pr0.have + ' / ' + pr0.need);
+    } else checkLevel(true);
     var pchip = el('button', {
       type: 'button', id: 'points-chip', class: 'streak-chip points-chip',
       title: 'Монеты: ' + fmt(balance()), text: '🪙 ' + fmtHead(balance()), onclick: function () { go('profile'); }
@@ -2695,13 +2746,10 @@
   function viewStats() {
     var st = myStats();
     var n = st ? st.current_streak : 0;
-    // Две маленькие карточки рядом: серия дней и монеты. Без описаний.
-    var out = [el('div', { class: 'me-cards' }, [
-      el('section', { class: 'card me-card', 'aria-label': 'Серия дней: ' + n }, [
-        el('span', { class: 'me-card-l', text: 'Серия дней' }),
-        el('span', { class: 'me-card-n' }, [el('span', { 'aria-hidden': 'true', text: FIRE + ' ' }), String(n)])
-      ]),
+    // Монеты — карточкой; серия дней — строкой в карточке уровня ниже (с 03.12.2026).
+    var out = [el('div', { class: 'me-cards one' }, [
       el('section', { class: 'card me-card', 'aria-label': 'Монеты: ' + fmt2(S.points ? S.points.balance : 0) }, [
+        el('span', { class: 'me-card-l', text: 'Монеты' }),
         el('span', { class: 'me-card-n coins' }, [el('span', { 'aria-hidden': 'true', text: '🪙 ' }), S.points ? fmt2(S.points.balance) : '…'])
       ])
     ])];

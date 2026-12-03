@@ -109,8 +109,10 @@
     var n = d.total;
     var box = el('div', { class: 'fr-notice wn-notice', role: 'status' });
     box.append(
-      el('span', { class: 'wn-notice-ic', 'aria-hidden': 'true', text: '✨' }),
-      el('span', { class: 'fr-notice-t', text: 'Что нового: ' + n + ' ' + A.plural(n, 'обновление', 'обновления', 'обновлений') }),
+      el('span', { class: 'wn-notice-ic', 'aria-hidden': 'true' }, [window.Icons ? Icons.el('sparkle') : '✨']),
+      el('span', { class: 'fr-notice-t', 'aria-label': 'Что нового: ' + n + ' ' + A.plural(n, 'обновление', 'обновления', 'обновлений') }, [
+        el('b', { class: 'wn-n-title', text: 'Что нового' }),
+        el('span', { class: 'wn-n-sub', text: n + ' ' + A.plural(n, 'обновление', 'обновления', 'обновлений') })]),
       el('button', { type: 'button', class: 'btn primary fr-notice-go', text: 'Посмотреть', onclick: function () {
         box.remove();
         openWindow(d, function () { return rpc('whats_new_mark_seen', { p_upto: d.upto }); });

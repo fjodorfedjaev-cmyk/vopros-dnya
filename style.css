@@ -2963,3 +2963,38 @@ body.pf-lock { overflow: hidden; }
 .fr-menu.up { top: auto; bottom: 46px; }
 .fr-page .msg:empty, .fr-sheet .msg:empty { display: none; }
 .co-head .co-title .muted { font-size: 14px; }
+/* Шкала опыта наверху вместо серии дней (03.12.2026): «Ур. N» и тонкая полоска до следующего уровня */
+.xp-chip { display: inline-flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 3px; min-width: 64px; padding: 4px 10px; }
+.xp-chip-l { font: 600 12.5px/1 var(--font-mono); white-space: nowrap; text-align: left; }
+.xp-mini { display: block; height: 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.xp-mini span { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width 0.4s ease; }
+.xp-sheet { max-width: 360px; gap: 10px; }
+.xp-sheet-head { display: flex; align-items: center; gap: 12px; padding-right: 36px; }
+.xp-sheet-note { margin: -4px 0 0; }
+.streak-line { margin: 0; font-size: 14.5px; }
+.me-cards.one { grid-template-columns: 1fr; }
+.me-cards.one .me-card { min-height: 64px; }
+@media (max-width: 380px) { .top .me .name { display: none; } .xp-chip { min-width: 56px; padding: 4px 8px; } }
+
+/* Плашка «Что нового» заметнее: крупнее, значок в кружке, заголовок и «N обновлений», оранжевая рамка, крупная кнопка */
+.wn-notice { padding: 12px 12px 12px 14px; gap: 12px; border: 1px solid rgba(242, 120, 44, 0.55); background: #2F2A26;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 4px rgba(242, 120, 44, 0.08); }
+.wn-notice .wn-notice-ic { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; flex: none; border-radius: 50%;
+  background: rgba(242, 120, 44, 0.16); color: var(--accent); font-size: 22px; animation: wnPulse 0.9s ease-out 0.2s 1 both; }
+.wn-notice .wn-notice-ic .ic, .wn-notice .wn-notice-ic .ic svg { width: 24px; height: 24px; }
+.wn-notice .fr-notice-t { display: flex; flex-direction: column; gap: 1px; }
+.wn-notice .wn-n-title { font: 600 16px/1.2 var(--font-body); color: var(--ink); }
+.wn-notice .wn-n-sub { font-size: 13.5px; color: #C2B9B1; }
+.wn-notice .fr-notice-go { min-height: 44px; padding: 8px 16px; font-size: 15px; }
+.wn-notice .fr-notice-x { width: 40px; height: 40px; }
+@keyframes wnPulse { 0% { transform: scale(1); } 35% { transform: scale(1.18); box-shadow: 0 0 0 8px rgba(242, 120, 44, 0.18); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(242, 120, 44, 0); } }
+/* окно «Что нового»: шрифт и отступы удобнее на телефоне */
+.wn-sheet .wn-title { font-size: 16px; }
+.wn-sheet .wn-body { font-size: 15px; line-height: 1.5; }
+.wn-sheet .wn-item { padding: 12px 14px; gap: 4px; }
+.wn-sheet .wn-date { font-size: 12.5px; }
+/* «уменьшить движение»: без анимаций */
+@media (prefers-reduced-motion: reduce) {
+  .xp-mini span { transition: none; }
+  .wn-notice, .wn-notice .wn-notice-ic { animation: none; }
+}

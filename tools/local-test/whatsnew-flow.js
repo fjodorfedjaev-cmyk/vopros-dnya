@@ -62,7 +62,7 @@ const shot = (p, n) => p.screenshot({ path: __dirname + '/shots/wn_' + n + '.png
   await B.locator('.docs-notice .fr-notice-go').click();
   ok(await banner(B, '.wn-notice'), 'потом — «Что нового»');
   const total = (await rpc(B, 'whats_new_unseen')).data.total;
-  const wnText = await B.locator('.wn-notice .fr-notice-t').textContent();
+  const wnText = await B.locator('.wn-notice .fr-notice-t').getAttribute('aria-label');
   ok(wnText === 'Что нового: ' + total + ' ' + (total % 10 === 1 && total % 100 !== 11 ? 'обновление' : [2, 3, 4].includes(total % 10) && ![12, 13, 14].includes(total % 100) ? 'обновления' : 'обновлений'),
     'плашка: «' + wnText + '»');
   await shot(B, 'notice');
@@ -122,7 +122,7 @@ const shot = (p, n) => p.screenshot({ path: __dirname + '/shots/wn_' + n + '.png
   await M.waitForSelector('.wn-adm-row:has-text("Тестовая новинка для проверки")', { timeout: 10000 });
   ok(true, 'запись сохранена и появилась в списке');
   await reload(D);
-  ok(await banner(D, '.wn-notice', 8000) && /Что нового: 1 обновление/.test(await D.locator('.wn-notice').textContent()), 'D: новая запись после «регистрации» — «Что нового: 1 обновление»');
+  ok(await banner(D, '.wn-notice', 8000) && /Что нового: 1 обновление/.test(await D.locator('.wn-notice .fr-notice-t').getAttribute('aria-label')), 'D: новая запись после «регистрации» — «Что нового: 1 обновление»');
   await D.locator('.wn-notice .fr-notice-go').click();
   await D.waitForSelector('.wn-sheet .wn-item', { timeout: 5000 });
   const seen = await D.evaluate(() => document.querySelector('.wn-sheet .wn-item').innerText);
