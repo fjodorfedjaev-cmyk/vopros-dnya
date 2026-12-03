@@ -72,28 +72,38 @@ function expect(x) { const lo = Number(x.floor), hi = Number(x.next); const have
   }
 
   // 4. Опыт начисляется — шкала обновляется
-  const C = await login(browser, 'C');
-  const x0 = await rpc(C, 'my_xp'), c0 = await chip(C);
-  let x1 = x0, used = '';
-  // опыт за задание даётся раз в день — пробуем «Слово», потом «Вопрос», пока опыт не начислится
-  for (const k of ['Слово', 'Вопрос']) {
-    await C.locator('.bn-item', { hasText: 'Вопрос' }).click();
-    await C.click('.day-switch button:has-text("' + k + '")');
-    const free = await C.waitForSelector('#answer', { timeout: 8000 }).then(() => true, () => false);
-    if (!free) continue;
-    await C.fill('#answer', k === 'Слово' ? 'шкала' : 'Шкала уровня — это удобно');
-    await C.click('form button[type=submit]');
-    if (await C.locator('.fr-vis-sheet').count()) await C.click('.fr-vis-opt:has-text("Все")');
-    await sleep(4500);
-    await C.evaluate(() => document.querySelectorAll('.lvl-sheet').forEach(n => n.closest('.kc-overlay').remove()));
-    x1 = await rpc(C, 'my_xp'); used = k;
-    if (Number(x1.xp) > Number(x0.xp)) break;
+  // опыт за задание даётся раз в день — перебираем участников и задания («Слово», «Вопрос»), пока опыт не начислится
+  let done4 = false, msg4 = '';
+  for (const who of ['C', 'D', 'A']) {
+    if (done4) break;
+    if (who === 'A') U.A = { email: 'old-friend@ethereal.email', pass: 'OldFriend-2026' };
+    const C = await login(browser, who);
+    const x0 = await rpc(C, 'my_xp'), c0 = await chip(C);
+    let x1 = x0, used = '';
+    for (const k of ['Слово', 'Вопрос']) {
+      await C.locator('.bn-item', { hasText: 'Вопрос' }).click();
+      await C.click('.day-switch button:has-text("' + k + '")');
+      const free = await C.waitForSelector('#answer', { timeout: 8000 }).then(() => true, () => false);
+      if (!free) continue;
+      await C.fill('#answer', k === 'Слово' ? 'шкала' : 'Шкала уровня — это удобно');
+      await C.click('form button[type=submit]');
+      if (await C.locator('.fr-vis-sheet').count()) await C.click('.fr-vis-opt:has-text("Все")');
+      await sleep(4500);
+      await C.evaluate(() => document.querySelectorAll('.lvl-sheet').forEach(n => n.closest('.kc-overlay').remove()));
+      x1 = await rpc(C, 'my_xp'); used = k;
+      if (Number(x1.xp) > Number(x0.xp)) break;
+    }
+    const c1 = await chip(C), e1 = expect(x1);
+    const gained = Math.round((Number(x1.xp) - Number(x0.xp)) * 100) / 100;
+    if (gained > 0) {
+      done4 = gained >= 50 && c1.text === 'Ур. ' + x1.level && Math.abs(c1.w - e1.pct) < 0.2 && (c1.w !== c0.w || c1.text !== c0.text);
+      msg4 = '4 ' + who + ': «' + used + ' дня» дало ' + gained + ' опыта (50 × множитель серии); шкала обновилась: ' + c0.text + ' ' + c0.w + '% → ' + c1.text + ' ' + c1.w + '%';
+      await C.context().close();
+      break;
+    }
+    await C.context().close();
   }
-  const c1 = await chip(C), e1 = expect(x1);
-  const gained = Math.round((Number(x1.xp) - Number(x0.xp)) * 100) / 100;
-  ok(gained >= 50 && c1.text === 'Ур. ' + x1.level && Math.abs(c1.w - e1.pct) < 0.2 && (c1.w !== c0.w || c1.text !== c0.text),
-    '4 «' + used + ' дня» дало ' + gained + ' опыта (50 × множитель серии); шкала обновилась: ' + c0.text + ' ' + c0.w + '% → ' + c1.text + ' ' + c1.w + '%');
-  await C.context().close();
+  ok(done4, msg4 || '4 не нашлось участника, которому сегодня ещё не начислен опыт за задание');
 
   // 5. Верхняя панель на 360 и 390
   for (const w of [360, 390]) {
