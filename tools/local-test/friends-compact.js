@@ -115,8 +115,9 @@ const shot = (p, n) => p.screenshot({ path: __dirname + '/shots/frc_' + n + '.pn
   await rt.locator('.rt-info').click();
   const note = await rt.locator('.rt-note').innerText().catch(() => '');
   await rt.locator('.rt-seg button:has-text("Всё время")').click(); await sleep(1200);
-  ok(segs.join('|') === 'Неделя|Всё время' && noteHidden && /понедельника/.test(note) && await rt.locator('.rt-row.me').count() === 1
-      && await rt.locator('.rt-seg button[aria-pressed="true"]').innerText() === 'Всё время', '5 рейтинг: «Неделя / Всё время», своя строка выделена, пояснение под «i»');
+  const meRows = await rt.locator('.rt-row.me').count(), pressed = await rt.locator('.rt-seg button[aria-pressed="true"]').innerText().catch(() => '');
+  ok(segs.join('|') === 'Неделя|Всё время' && noteHidden && /понедельника/.test(note) && meRows === 1 && pressed === 'Всё время',
+     '5 рейтинг: «Неделя / Всё время», своя строка выделена, пояснение под «i»' + ` (${segs.join('|')}; скрыто ${noteHidden}; «${note.slice(0, 40)}»; моя строка ${meRows}; нажато «${pressed}»)`);
 
   // 6. Окно «Пригласи друга»
   const A = await login(browser, 'A');
