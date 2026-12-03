@@ -2998,3 +2998,8 @@ body.pf-lock { overflow: hidden; }
   .xp-mini span { transition: none; }
   .wn-notice, .wn-notice .wn-notice-ic { animation: none; }
 }
+/* плашки сверху: появление без сдвига вбок (раньше анимация сбрасывала центрирование translateX(-50%)) */
+.fr-notice { animation: frNoticeIn 0.2s ease-out; }
+@keyframes frNoticeIn { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .fr-notice { animation: none; } }
+.wn-notice .wn-n-sub { white-space: nowrap; }
