@@ -114,7 +114,8 @@ const shot = (p, n) => p.screenshot({ path: __dirname + '/shots/frc_' + n + '.pn
   const noteHidden = await rt.locator('.rt-note').count() === 0;
   await rt.locator('.rt-info').click();
   const note = await rt.locator('.rt-note').innerText().catch(() => '');
-  await rt.locator('.rt-seg button:has-text("Всё время")').click(); await sleep(1200);
+  await rt.locator('.rt-seg button:has-text("Всё время")').click();
+  await rt.locator('.rt-row.me').first().waitFor({ timeout: 10000 }).catch(() => {});
   const meRows = await rt.locator('.rt-row.me').count(), pressed = await rt.locator('.rt-seg button[aria-pressed="true"]').innerText().catch(() => '');
   ok(segs.join('|') === 'Неделя|Всё время' && noteHidden && /понедельника/.test(note) && meRows === 1 && pressed === 'Всё время',
      '5 рейтинг: «Неделя / Всё время», своя строка выделена, пояснение под «i»' + ` (${segs.join('|')}; скрыто ${noteHidden}; «${note.slice(0, 40)}»; моя строка ${meRows}; нажато «${pressed}»)`);
