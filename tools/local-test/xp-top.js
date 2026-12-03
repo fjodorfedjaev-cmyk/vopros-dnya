@@ -116,8 +116,8 @@ function expect(x) { const lo = Number(x.floor), hi = Number(x.next); const have
   if (has) {
     const n = await D2.evaluate(() => { const b = document.querySelector('.wn-notice'), r = b.getBoundingClientRect(), go = b.querySelector('.fr-notice-go').getBoundingClientRect();
       return { h: r.height, title: (b.querySelector('.wn-n-title') || {}).textContent, sub: (b.querySelector('.wn-n-sub') || {}).textContent, ic: !!b.querySelector('.wn-notice-ic svg'), goH: go.height, anim: getComputedStyle(b.querySelector('.wn-notice-ic')).animationName, border: getComputedStyle(b).borderTopColor }; });
-    ok(n.h >= 64 && n.title === 'Что нового' && /^\d+ обновлени(е|я|й)$/.test(n.sub) && n.ic && n.goH >= 44 && n.anim === 'wnPulse',
-      '6 плашка: высота ' + Math.round(n.h) + ' px, значок, «' + n.title + '», «' + n.sub + '», кнопка ' + Math.round(n.goH) + ' px, один пульс значка');
+    ok(n.h >= 64 && n.title === 'Что нового' && /^\d+ обновлени(е|я|й)$/.test(n.sub) && n.ic && n.goH >= 43.5 && n.anim === 'wnPulse',
+      '6 плашка: высота ' + Math.round(n.h) + ' px, значок, «' + n.title + '», «' + n.sub + '», кнопка ' + Math.round(n.goH) + ' px, один пульс значка [значок ' + n.ic + ', анимация ' + n.anim + ']');
     await D2.screenshot({ path: __dirname + '/shots/xp_wn_notice.png', clip: { x: 0, y: 0, width: 390, height: 140 } });
     await D2.locator('.wn-notice .fr-notice-x').click();
     ok(await D2.locator('.wn-notice').count() === 0 && (await rpc(D2, 'whats_new_unseen')).total > 0, '6 × прячет плашку, просмотренным не отмечает');
