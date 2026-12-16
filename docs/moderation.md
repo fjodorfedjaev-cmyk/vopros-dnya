@@ -53,7 +53,7 @@
 
 ## Игры в базе
 Функции игр не переписаны: старые переименованы в `*_core` (закрыты для сайта), под старыми именами — обёртки с проверкой
-(`duel_create/join/respond/list`, `durak_*` и `bluff_*` create/join/list/rematch/view, `poker_create/sit/list/view`, `member_profile`, `suggest_question`).
+(`duel_create/join/respond/list`, `durak_*`, `bluff_*` и `domino_*` create/join/list/rematch/view, `poker_create/sit/list/view`, `member_profile`, `suggest_question`).
 **Новую версию такой функции писать в `*_core`** (обёртку не трогать).
 
 ## Проверка

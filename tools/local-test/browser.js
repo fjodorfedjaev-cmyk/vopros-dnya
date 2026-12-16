@@ -38,7 +38,7 @@ async function phone(browser, uid, errors, opts) {
 // Открыть Игры → Дурак
 async function openDurak(p) {
   await p.locator('.bn-item', { hasText: 'Игры' }).click();
-  if (!(await p.locator('.dk:not(.pk)').count())) {   // «Карты» → «Китайский дурак»
+  if (!(await p.locator('.dk:not(.pk):not(.bf):not(.dm)').count())) {   // «Карты» → «Китайский дурак»
     await p.locator('.game-switch button', { hasText: 'Карты' }).click();
     await p.locator('.cards-pick button', { hasText: 'Китайский дурак' }).click();
   }
@@ -170,9 +170,37 @@ function shooter(dir) {
   return (p, name) => p.screenshot({ path: path.join(dir, name + '.png'), fullPage: true });
 }
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+// Открыть Игры → Настольные → Домино
+async function openDomino(p) {
+  await p.locator('.bn-item', { hasText: 'Игры' }).click();
+  if (!(await p.locator('.dm').count())) {
+    await p.locator('.game-switch button', { hasText: 'Настольные' }).click();
+    await p.locator('.cards-pick button', { hasText: 'Домино' }).click();
+  }
+  await p.waitForSelector('.dm', { timeout: 5000 });
+}
+// Домино: если мой ход — выбрать первую подходящую кость и положить (на светящееся место или кнопкой «Положить»).
+// Возвращает 'ghost' / 'put' или null (не мой ход).
+async function dominoMove(p, opts) {
+  opts = opts || {};
+  if (!(await p.locator('.dm-me.turn').count()) || await p.locator('.dk-anim').count()) return null;
+  const tiles = p.locator('.dm-hand button.dm-tile:not(.dim)');
+  const n = await tiles.count();
+  if (!n) return null;
+  const pick = opts.last ? tiles.nth(n - 1) : tiles.first();
+  try { await pick.click({ timeout: 1500 }); } catch (e) { return null; }
+  await sleep(250);
+  if (opts.before) await opts.before();
+  const put = p.locator('.dm-put');
+  if (await put.count()) { try { await put.click({ timeout: 1500 }); return 'put'; } catch (e) { return null; } }
+  const g = p.locator('.dm-ghost');
+  const k = await g.count();
+  if (!k) return null;
+  try { await g.nth(opts.right ? k - 1 : 0).click({ timeout: 1500 }); return 'ghost'; } catch (e) { return null; }
+}
 // Тестовая комната с ботами: вход теперь со страницы «Админ» (testRoom) — здесь включаем тот же режим прямо в открытой игре.
 async function testMode(p) {
-  await p.evaluate(() => { const m = document.querySelector('.dk.pk') ? window.Poker : document.querySelector('.dk.bf') ? window.Bluff : window.Durak; m.testRoom(); });
+  await p.evaluate(() => { const m = document.querySelector('.dk.pk') ? window.Poker : document.querySelector('.dk.bf') ? window.Bluff : document.querySelector('.dm') ? window.Domino : window.Durak; m.testRoom(); });
   await p.waitForSelector('.dk-test-chip[aria-pressed="true"]', { timeout: 5000 });
 }
-module.exports = { testMode, launch, phone, openDurak, openPoker, openBluff, bluffMove, bluffDeck, pokerMove, moveIfMyTurn, chooseOpen, shooter, sleep };
+module.exports = { testMode, launch, phone, openDurak, openPoker, openBluff, openDomino, dominoMove, bluffMove, bluffDeck, pokerMove, moveIfMyTurn, chooseOpen, shooter, sleep };

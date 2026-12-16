@@ -2735,10 +2735,6 @@ body.pf-lock { overflow: hidden; }
 .md-inv-row p { margin: 0; }
 
 /* ===== «Настольные игры» (board.js): пока страница «Скоро» ===== */
-.board-soon { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 28px 20px; }
-.board-soon p { margin: 0; max-width: 300px; }
-.board-pieces { display: flex; gap: 14px; font-size: 34px; color: var(--accent); opacity: 0.85; }
-.board-title { font: 600 22px/1.2 var(--font-display); margin: 0; }
 /* Пять разделов «Игр» на узком телефоне: «Настольные» должно влезать */
 .game-switch button { font-size: 12px; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; }
 .solo-pick { left: 0; right: auto; }
@@ -2953,7 +2949,7 @@ body.pf-lock { overflow: hidden; }
 .co-inv-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
 .co-chev { margin-left: auto; }
 .co-play { display: flex; flex-direction: column; gap: 8px; }
-.co-play-acts { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 6px; }
+.co-play-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .co-play-acts .btn { min-height: 40px; padding: 6px 8px; font-size: 14px; }
 .co-play-note { margin: 0; }
 .co-rename { display: flex; gap: 8px; }
@@ -3003,3 +2999,67 @@ body.pf-lock { overflow: hidden; }
 @keyframes frNoticeIn { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .fr-notice { animation: none; } }
 .wn-notice .wn-n-sub { white-space: nowrap; }
+
+/* ---------- Домино (domino.js): кости — SVG, стол — змейка из костей, внизу — своя рука ---------- */
+.dm-tile { --w: 30px; position: relative; display: inline-block; width: var(--w); height: calc(var(--w) * 2); flex: none; padding: 0; border: 0; background: none; line-height: 0; }
+.dm-tile .dm-svg { width: 100%; height: 100%; overflow: visible; }
+button.dm-tile { cursor: pointer; border-radius: 6px; transition: transform 0.15s, opacity 0.15s; }
+button.dm-tile:disabled { cursor: default; }
+.dm-tile.dim { opacity: 0.42; }
+.dm-tile.sel { transform: translateY(-8px); }
+.dm-tile.sel .dm-face { stroke: var(--accent); stroke-width: 0.1; }
+.dm-me.turn button.dm-tile:not(.dim):not(.sel) .dm-face { stroke: rgba(242, 120, 44, 0.75); stroke-width: 0.07; }
+.dm-tile.xs { --w: 13px; }
+.dm-tile.back { --w: 22px; border-radius: 4px; background: repeating-linear-gradient(45deg, #C4500B 0 3px, #A9450A 3px 6px); box-shadow: inset 0 0 0 1.5px #F4EFE6; }
+.dm-tile.back.sm { --w: 14px; }
+.dm-fly { --w: 30px; }
+.dm-face { fill: #F4EFE6; stroke: rgba(0, 0, 0, 0.35); stroke-width: 0.04; }
+.dm-mid { stroke: rgba(30, 30, 30, 0.45); stroke-width: 0.05; stroke-linecap: round; }
+.dm-pip { fill: #1C1C1C; }
+.dm-t.fresh .dm-face { fill: #FFE3C9; stroke: var(--accent); stroke-width: 0.09; }
+.ico-tile { --w: 9px; vertical-align: middle; }
+.cards-pick .ico .dm-tile { transform: rotate(90deg); }
+
+.dm-table { min-height: 0; gap: 10px; }
+.dm-opps { display: grid; gap: 8px; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); }
+.dm-opps.n1 { --n: 1; } .dm-opps.n2 { --n: 2; } .dm-opps.n3 { --n: 3; }
+.dm-opps.n1 .dk-opp { justify-self: center; min-width: 50%; }
+.dm-opp { border-color: var(--line); }
+.dm-count { display: inline-flex; align-items: center; gap: 6px; }
+.dm-backs { display: inline-flex; gap: 2px; }
+.dm-backs i { width: 6px; height: 12px; border-radius: 2px; background: repeating-linear-gradient(45deg, #C4500B 0 2px, #A9450A 2px 4px); box-shadow: inset 0 0 0 1px #F4EFE6; }
+.dm-count b { font: 600 12px var(--font-mono); color: var(--muted); }
+
+.dm-board {
+  position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 8px 12px; border-radius: 18px;
+  background: radial-gradient(ellipse 70% 60% at 50% 50%, rgba(242, 120, 44, 0.07), rgba(242, 120, 44, 0) 70%), rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+.dm-bazaar { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; font: 500 12px var(--font-mono); color: var(--muted); }
+.dm-bazaar.is-empty .dm-tile { opacity: 0.25; }
+.dm-table .dm-board { flex: 1 1 auto; }
+.dm-chain-wrap { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; }
+.dm-chain { width: 100%; max-width: 560px; height: auto; max-height: 62vh; overflow: visible; }
+.dm-ghost { cursor: pointer; }
+.dm-ghost rect { fill: rgba(242, 120, 44, 0.16); stroke: var(--accent); stroke-width: 0.07; stroke-dasharray: 0.18 0.12; }
+.dm-ghost:hover rect, .dm-ghost:focus rect { fill: rgba(242, 120, 44, 0.3); }
+.dm-ghost:focus { outline: none; }
+@media (prefers-reduced-motion: no-preference) { .dm-ghost rect { animation: dmGhost 1.2s ease-in-out infinite alternate; } }
+@keyframes dmGhost { from { opacity: 0.65; } to { opacity: 1; } }
+
+.dm-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding-top: 8px; }
+.dm-hand .dm-tile { --w: 32px; }
+.dm-hand.many { gap: 5px; }
+.dm-hand.many .dm-tile { --w: 27px; }
+.dm-hand.lots { gap: 4px; }
+.dm-hand.lots .dm-tile { --w: 23px; }
+.dm-acts .btn { flex: 0 1 220px; margin: 0 auto; }
+.dk-anim .dm-board .dm-ghost { pointer-events: none; }
+
+.dm-result .dk-pl { grid-template-columns: 34px minmax(0, 1fr) auto; }
+.dm-pl-who { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dm-pl-who .dk-who { gap: 8px; min-width: 0; }
+.dm-left { display: flex; flex-wrap: wrap; gap: 3px; padding-left: 36px; }
+.dm-fish { margin: -6px 0 0; text-align: center; font-size: 14px; }
+.dm-final { display: flex; flex-direction: column; gap: 12px; }
+
