@@ -3017,8 +3017,7 @@ button.dm-tile:disabled { cursor: default; }
 .dm-mid { stroke: rgba(30, 30, 30, 0.45); stroke-width: 0.05; stroke-linecap: round; }
 .dm-pip { fill: #1C1C1C; }
 .dm-t.fresh .dm-face { fill: #FFE3C9; stroke: var(--accent); stroke-width: 0.09; }
-.ico-tile { --w: 9px; vertical-align: middle; }
-.cards-pick .ico .dm-tile { transform: rotate(90deg); }
+.ico-tile { --w: 11px; vertical-align: middle; }
 
 .dm-table { min-height: 0; gap: 10px; }
 .dm-opps { display: grid; gap: 8px; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); }
