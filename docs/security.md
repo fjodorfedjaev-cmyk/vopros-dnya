@@ -14,7 +14,12 @@
 - Капча Cloudflare Turnstile: `TURNSTILE_SITE_KEY` в `config.js` (публичный). Пусто — капчи нет. Secret Key — только в Supabase
   (Authentication → Attack Protection). Капча стоит на входе, регистрации, «Забыли пароль?» и повторной отправке письма.
   **Порядок:** сначала выложить сайт с ключом, потом включать капчу в Supabase — иначе не войти.
-- Тексты ошибок входа — `describeError` в `app.js`.
+- Тексты ошибок входа — `describeError` в `app.js`. «permission denied» / JWT → «Вход сбросился. Обнови страницу…» (не «настрой базу»).
+- **Потерянный вход** (`withSessionToken` в `app.js`): встроенный браузер почты на iPhone (ссылка из письма открылась не в Safari)
+  может «забыть» сохранённый вход сразу после ссылки — supabase-js шлёт запрос гостевым ключом, база отвечает `permission denied` (так 20.12.2026
+  не создавался профиль в «Почти готово»). Поэтому `fetch` клиента: если запрос к `/rest/v1/`, `/functions/v1/`, `/storage/v1/` ушёл с гостевым
+  ключом, а у сайта есть свой вход (`S.session`, ключ не истёк) — подставляется ключ входа. Запросы `/auth/v1/` не трогаются.
+  Проверка — `tools/local-test/lost-session.js`: стереть `sb-…-auth-token` из localStorage на «Почти готово» → «Готово» проходит.
 - **Состояние на 30.11.2026 (рабочий проект):** Confirm email — включён; письма — Resend (`noreply@vopros-dnya.com`, «Вопрос дня»), шаблоны и темы на русском (из `supabase/email-templates/`), лимит писем 30/час, минимальный пароль 8, капча Turnstile — включена, Site URL `https://vopros-dnya.com`, Redirect URLs `https://vopros-dnya.com/**`.
 - Настройки входа можно менять и через Management API (`PATCH /v1/projects/<ref>/config/auth`), если владелец дал ключ доступа (`api.supabase.com`, ключ подставляет прокси).
 - Письма на русском — `supabase/email-templates/` (вставляются в Supabase → Authentication → Emails → Templates).

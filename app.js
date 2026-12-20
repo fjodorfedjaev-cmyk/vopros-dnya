@@ -55,6 +55,20 @@
     try { c = localStorage.getItem('pending-company'); localStorage.removeItem('pending-company'); } catch (e) { return; }
     if (c && window.Friends && window.Friends.openJoin) window.Friends.openJoin(c);
   }
+  // Встроенный браузер почты на iPhone иногда «теряет» вход сразу после ссылки из письма: supabase-js
+  // отправляет запрос как гость, и база отвечает «permission denied». Если сайт вошёл (S.session есть,
+  // его ключ не истёк), а запрос к базе ушёл с гостевым ключом — подставляем ключ входа. Запросы входа (/auth/) не трогаем.
+  function withSessionToken(url, opts) {
+    var u = String((url && url.url) || url || '');
+    var tok = S.session && S.session.access_token;
+    if (!tok || !opts || !opts.headers || u.indexOf('/auth/v1/') >= 0) return opts;
+    if (u.indexOf('/rest/v1/') < 0 && u.indexOf('/functions/v1/') < 0 && u.indexOf('/storage/v1/') < 0) return opts;
+    if (S.session.expires_at && S.session.expires_at * 1000 < Date.now() + 5000) return opts;
+    var h = new Headers(opts.headers);
+    if (h.get('Authorization') !== 'Bearer ' + CFG.SUPABASE_KEY) return opts;
+    h.set('Authorization', 'Bearer ' + tok);
+    return Object.assign({}, opts, { headers: h });
+  }
   function cleanAuthUrl() {
     if (!AUTH_URL.kind && !AUTH_URL.error && !AUTH_URL.type) return;
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* ничего */ }
@@ -398,7 +412,8 @@
     else if (m.indexOf('user_deleted') >= 0) text = 'Аккаунт удалён — это действие не нужно.';
     else if (m.indexOf('not_restricted') >= 0) text = 'Ограничение уже снято.';
     else if (m.indexOf('failed to fetch') >= 0 || m.indexOf('networkerror') >= 0 || m.indexOf('load failed') >= 0) text = 'Нет связи с сервером. Проверь интернет.';
-    else if (m.indexOf('schema cache') >= 0 || m.indexOf('could not find the') >= 0 || m.indexOf('does not exist') >= 0 || m.indexOf('permission denied') >= 0) text = 'База данных ещё не настроена. Запусти файл schema.sql в Supabase.';
+    else if (m.indexOf('permission denied') >= 0 || m.indexOf('jwt') >= 0) text = 'Вход сбросился. Обнови страницу, а если не поможет — нажми «Выйти» и войди снова с почтой и паролем.';
+    else if (m.indexOf('schema cache') >= 0 || m.indexOf('could not find the') >= 0 || m.indexOf('does not exist') >= 0) text = 'Сайт как раз обновляется. Обнови страницу через минуту.';
     else text = 'Что-то пошло не так.';
     return { text: text, raw: raw };
   }
@@ -4593,7 +4608,7 @@
     // cache: 'no-store' — браузер не должен показывать старые ответы сервера, всегда спрашиваем базу заново.
     sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, {
       global: {
-        fetch: function (url, opts) { return fetch(url, Object.assign({}, opts, { cache: 'no-store' })); }
+        fetch: function (url, opts) { return fetch(url, Object.assign({}, withSessionToken(url, opts), { cache: 'no-store' })); }
       }
     });
 
