@@ -38,11 +38,11 @@ async function phone(browser, uid, errors, opts) {
 // Открыть Игры → Дурак
 async function openDurak(p) {
   await p.locator('.bn-item', { hasText: 'Игры' }).click();
-  if (!(await p.locator('.dk:not(.pk):not(.bf):not(.dm)').count())) {   // «Карты» → «Китайский дурак»
+  if (!(await p.locator('.dk:not(.pk):not(.bf):not(.dm):not(.sp)').count())) {   // «Карты» → «Китайский дурак»
     await p.locator('.game-switch button', { hasText: 'Карты' }).click();
     await p.locator('.cards-pick button', { hasText: 'Китайский дурак' }).click();
   }
-  await p.waitForSelector('.dk:not(.pk)', { timeout: 5000 });
+  await p.waitForSelector('.dk:not(.pk):not(.bf):not(.dm):not(.sp)', { timeout: 5000 });
 }
 
 // Открыть Игры → Карты → Покер (через окошко выбора карточной игры)
@@ -203,4 +203,13 @@ async function testMode(p) {
   await p.evaluate(() => { const m = document.querySelector('.dk.pk') ? window.Poker : document.querySelector('.dk.bf') ? window.Bluff : document.querySelector('.dm') ? window.Domino : window.Durak; m.testRoom(); });
   await p.waitForSelector('.dk-test-chip[aria-pressed="true"]', { timeout: 5000 });
 }
-module.exports = { testMode, launch, phone, openDurak, openPoker, openBluff, openDomino, dominoMove, bluffMove, bluffDeck, pokerMove, moveIfMyTurn, chooseOpen, shooter, sleep };
+// Открыть Игры → Настольные → Шпион
+async function openShpion(p) {
+  await p.locator('.bn-item', { hasText: 'Игры' }).click();
+  if (!(await p.locator('.sp').count())) {
+    await p.locator('.game-switch button', { hasText: 'Настольные' }).click();
+    await p.locator('.cards-pick button', { hasText: 'Шпион' }).click();
+  }
+  await p.waitForSelector('.sp', { timeout: 5000 });
+}
+module.exports = { testMode, launch, phone, openDurak, openPoker, openBluff, openDomino, openShpion, dominoMove, bluffMove, bluffDeck, pokerMove, moveIfMyTurn, chooseOpen, shooter, sleep };

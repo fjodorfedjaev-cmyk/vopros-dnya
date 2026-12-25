@@ -547,12 +547,13 @@
     kids.push(el('div', { class: 'card co-play' }, [
       el('div', { class: 'fr-h' }, [el('h3', { class: 'md-sub', text: 'Позвать в игру' }),
         iconBtn('info', 'Как это работает', function (ev) { var n = ev.currentTarget.closest('.co-play').querySelector('.co-play-note'); n.hidden = !n.hidden; })]),
-      el('p', { class: 'muted small co-play-note', hidden: true, text: 'Открой комнату в карточной игре или в домино — участники компании увидят её в списке комнат и смогут сесть за стол.' }),
+      el('p', { class: 'muted small co-play-note', hidden: true, text: 'Открой комнату в карточной игре или в настольной — участники компании увидят её в списке комнат и смогут сесть за стол.' }),
       el('div', { class: 'co-play-acts' }, [
         el('button', { type: 'button', class: 'btn', text: 'Дурак', onclick: function () { A.openGame('durak'); } }),
         el('button', { type: 'button', class: 'btn', text: 'Покер', onclick: function () { A.openGame('poker'); } }),
         el('button', { type: 'button', class: 'btn', text: 'Верю — не верю', onclick: function () { A.openGame('bluff'); } }),
-        el('button', { type: 'button', class: 'btn', text: 'Домино', onclick: function () { A.openGame('domino'); } })
+        el('button', { type: 'button', class: 'btn', text: 'Домино', onclick: function () { A.openGame('domino'); } }),
+        A.boardOn && A.boardOn('shpion') ? el('button', { type: 'button', class: 'btn', text: 'Шпион', onclick: function () { A.openGame('shpion'); } }) : null
       ])
     ]));
 

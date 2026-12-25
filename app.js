@@ -118,7 +118,7 @@
     points: null,            // мои баллы: { balance, today, game_today }
     boardPeriod: 'week',
     gameState: null,         // start | play | over, пока открыта вкладка «Игра»
-    gameMode: (function () { try { var m = localStorage.getItem('game-mode'); if (m === 'farm' || m === 'board') m = 'domino'; return m === 'domino' || m === 'zigzag' || m === 'durak' || m === 'poker' || m === 'bluff' || m === 'casino' ? m : 'sector'; } catch (e) { return 'sector'; } })(), // sector | zigzag | durak | poker | bluff | domino | casino — что открыто во вкладке «Игры» (Ферма спрятана; старые «farm» и «board» → «Домино»)
+    gameMode: (function () { try { var m = localStorage.getItem('game-mode'); if (m === 'farm' || m === 'board') m = 'domino'; return m === 'domino' || m === 'shpion' || m === 'zigzag' || m === 'durak' || m === 'poker' || m === 'bluff' || m === 'casino' ? m : 'sector'; } catch (e) { return 'sector'; } })(), // sector | zigzag | durak | poker | bluff | domino | shpion | casino — что открыто во вкладке «Игры» (Ферма спрятана; старые «farm» и «board» → «Домино»)
     zz: null, zzBox: null,   // игра «Зигзаг», пока она на экране
     zzBoard: { week: null, all: null }, // рейтинг «Зигзага»
     zzBoardPeriod: 'week',
@@ -1362,7 +1362,7 @@
       S.profile = p.data;
       S.kind = 'question';
       loadModeration();
-      await loadExtra();
+      await Promise.all([loadExtra(), loadBoardFlags()]);
       await loadToday();
       if (seq !== S.loadSeq) return;
       S.stage = 'app'; S.view = 'today'; S.kind = 'question'; render();
@@ -2357,6 +2357,7 @@
   function titleFor(view) {
     if (view === 'archive') return S.archiveKind === 'fill' ? 'Прошлые фразы' : 'Прошлые вопросы';
     if (view === 'game' && S.gameMode === 'domino') return 'Домино';
+    if (view === 'game' && S.gameMode === 'shpion') return 'Шпион';
     if (view === 'game' && S.gameMode === 'casino') return 'Казино';
     if (view === 'game' && S.gameMode === 'zigzag') return 'Зигзаг';
     if (view === 'game' && S.gameMode === 'durak') return 'Дурак';
@@ -2454,7 +2455,9 @@
     if (view === 'game') {
       render();
       if (S.gameMode === 'casino' && !casinoOn()) S.gameMode = 'sector';
+      if (S.gameMode === 'shpion' && !boardOn('shpion')) S.gameMode = 'domino';
       if (S.gameMode === 'domino') { if (window.Domino) window.Domino.enter(); }
+      else if (S.gameMode === 'shpion') { if (window.Shpion) window.Shpion.enter(); }
       else if (S.gameMode === 'sector') { loadBoard().then(function () { if (S.view === 'game') fillBoard(); }); if (window.Duels) window.Duels.enter(); }
       else if (S.gameMode === 'durak') { if (window.Durak) window.Durak.enter(); }
       else if (S.gameMode === 'poker') { if (window.Poker) window.Poker.enter(); }
@@ -2481,6 +2484,7 @@
     if ((S.view !== 'game' || S.gameMode !== 'poker') && window.Poker) window.Poker.leave();
     if ((S.view !== 'game' || S.gameMode !== 'bluff') && window.Bluff) window.Bluff.leave();
     if ((S.view !== 'game' || S.gameMode !== 'domino') && window.Domino) window.Domino.leave();
+    if ((S.view !== 'game' || S.gameMode !== 'shpion') && window.Shpion) window.Shpion.leave();
     if (!(S.view === 'game' && S.gameMode === 'casino') && window.Casino) window.Casino.leave();
     if (S.view !== 'cards' && window.Collection) window.Collection.leave();
     if (S.view === 'game') body = viewGame();
@@ -3231,9 +3235,21 @@
   // «Соло» и «Карты» — кнопки с окошком выбора; остальные разделы открываются сразу.
   var SOLO_GAMES = [['sector', 'Сектор', '◎'], ['zigzag', 'Зигзаг', '⤳']];
   function isSoloGame(m) { return m === 'sector' || m === 'zigzag'; }
-  // «Настольные» — тоже окошко выбора (пока одна игра — Домино); значок — маленькая кость из domino.js
-  var BOARD_GAMES = [['domino', 'Домино', function () { return window.Domino && window.Domino.tile ? window.Domino.tile(56, { cls: 'ico-tile', label: '' }) : '▯'; }]];
-  function isBoardGame(m) { return m === 'domino'; }
+  // «Настольные» — тоже окошко выбора: Домино (значок — маленькая кость из domino.js) и «Шпион».
+  // Новые настольные игры включаются переключателями в базе (app_settings.shpion_enabled; админу видны всегда) — сайт узнаёт из board_flags.
+  function boardOn(k) { return !!(S.boardFlags && S.boardFlags[k]); }
+  async function loadBoardFlags() {
+    try { var r = await sb.rpc('board_flags'); S.boardFlags = !r.error && r.data ? r.data : {}; } catch (e) { S.boardFlags = {}; }
+  }
+  var BOARD_ALL = [['domino', 'Домино', function () { return window.Domino && window.Domino.tile ? window.Domino.tile(56, { cls: 'ico-tile', label: '' }) : '▯'; }],
+    ['shpion', 'Шпион', '🕵︎']];
+  var BOARD_GAMES = [];
+  function boardGames() {
+    BOARD_GAMES.length = 0;
+    BOARD_ALL.forEach(function (g) { if (g[0] === 'domino' || boardOn(g[0])) BOARD_GAMES.push(g); });
+    return BOARD_GAMES;
+  }
+  function isBoardGame(m) { return m === 'domino' || m === 'shpion'; }
   var GAME_PICKS = {
     solo: { label: 'Соло-игры', list: SOLO_GAMES, is: isSoloGame, cls: 'cards-pick solo-pick' },
     cards: { label: 'Карточные игры', list: CARD_GAMES, is: isCardGame, cls: 'cards-pick' },
@@ -3255,6 +3271,7 @@
       }, [x[1]]);
     }));
     var kids = [seg];
+    boardGames();
     var open = S.gamePick && GAME_PICKS[S.gamePick];
     if (open) {
       // окошко закрывается нажатием мимо
@@ -3276,6 +3293,7 @@
     if (mode !== 'zigzag') stopZigzag();
     render();
     if (mode === 'domino') { if (window.Domino) window.Domino.enter(); }
+    else if (mode === 'shpion') { if (window.Shpion) window.Shpion.enter(); }
     else if (mode === 'sector') { loadBoard().then(function () { if (S.view === 'game' && S.gameMode === 'sector') fillBoard(); }); if (window.Duels) window.Duels.enter(); }
     else if (mode === 'zigzag') loadZzBoard().then(zzBoardLoaded);
     else if (mode === 'durak') { if (window.Durak) window.Durak.enter(); }
@@ -3288,6 +3306,7 @@
     if (mode !== 'poker' && window.Poker) window.Poker.leave();
     if (mode !== 'bluff' && window.Bluff) window.Bluff.leave();
     if (mode !== 'domino' && window.Domino) window.Domino.leave();
+    if (mode !== 'shpion' && window.Shpion) window.Shpion.leave();
   }
 
   /* ----- «Зигзаг» ----- */
@@ -3361,6 +3380,12 @@
 
   function viewGame() {
     if (S.gameMode === 'casino' && !casinoOn()) S.gameMode = 'sector';
+    if (S.gameMode === 'shpion' && !boardOn('shpion')) S.gameMode = 'domino';
+    if (S.gameMode === 'shpion') {
+      if (S.game) stopGame();
+      stopZigzag();
+      return [gameSwitch()].concat(window.Shpion ? window.Shpion.view() : [el('p', { class: 'empty', text: '«Шпион» не загрузился. Обнови страницу.' })]);
+    }
     if (S.gameMode === 'domino') {
       if (S.game) stopGame();
       stopZigzag();
@@ -3956,7 +3981,7 @@
       body = el('section', { class: 'card stack adm-card' }, [
         el('h3', { class: 'md-sub', text: 'Тестовые комнаты с ботами' }),
         el('p', { class: 'muted', text: 'Видны только тебе, без ставки и уведомлений. Откроется форма новой комнаты в тестовом режиме.' }),
-        el('div', { class: 'row co-play-acts' }, [gameBtn('Дурак', 'durak', 'Durak'), gameBtn('Покер', 'poker', 'Poker'), gameBtn('Верю — не верю', 'bluff', 'Bluff'), gameBtn('Домино', 'domino', 'Domino')])
+        el('div', { class: 'row co-play-acts' }, [gameBtn('Дурак', 'durak', 'Durak'), gameBtn('Покер', 'poker', 'Poker'), gameBtn('Верю — не верю', 'bluff', 'Bluff'), gameBtn('Домино', 'domino', 'Domino'), gameBtn('Шпион', 'shpion', 'Shpion')])
       ]);
     } else {
       body = window.Moderation && window.Moderation.section ? window.Moderation.section(tab) : el('p', { class: 'empty', text: 'Раздел не загрузился. Обнови страницу.' });
@@ -4673,7 +4698,8 @@
   // Ссылка из уведомления: ?tab=fill / today / profile / market (лавка) / suggest (предложения) …
   function openTabFromLink() {
     var tab = null;
-    try { tab = new URLSearchParams(location.search).get('tab'); } catch (e) { return; }
+    var room = null;
+    try { tab = new URLSearchParams(location.search).get('tab'); room = new URLSearchParams(location.search).get('room'); } catch (e) { return; }
     if (!tab) return;
     try { history.replaceState(null, '', location.pathname); } catch (e) { /* ничего */ }
     if (tab === 'market') { if (window.Collection && window.Collection.setMode) window.Collection.setMode('market'); tab = 'cards'; }
@@ -4683,8 +4709,12 @@
       if (S.view === 'game') { render(); if (window.Duels) window.Duels.enter(); return; }
       tab = 'game';
     }
-    if (tab === 'durak' || tab === 'poker' || tab === 'bluff' || tab === 'domino') {
-      var mod = tab === 'durak' ? window.Durak : tab === 'poker' ? window.Poker : tab === 'bluff' ? window.Bluff : window.Domino;
+    if (tab === 'shpion') {   // приглашение в комнату «Шпиона»: ?tab=shpion&room=КОД
+      if (!boardOn('shpion')) { toast('«Шпион» пока недоступен'); return; }
+      if (room && window.Shpion) window.Shpion.joinCode(room);
+    }
+    if (tab === 'durak' || tab === 'poker' || tab === 'bluff' || tab === 'domino' || tab === 'shpion') {
+      var mod = tab === 'durak' ? window.Durak : tab === 'poker' ? window.Poker : tab === 'bluff' ? window.Bluff : tab === 'shpion' ? window.Shpion : window.Domino;
       if (S.view === 'game' && S.gameMode !== tab) { setGameMode(tab); return; }
       S.gameMode = tab; try { localStorage.setItem('game-mode', tab); } catch (e) { /* ничего */ }
       if (S.view === 'game') { render(); if (mod) mod.enter(); return; }
@@ -4749,7 +4779,8 @@
       siteUrl: siteUrl,
       // своя картинка на аватарке
       avTag: avTag, avHas: avHas, avUrl: avUrl, avAfter: avAfter,
-      // «Позвать в игру» из компании: открыть игру с комнатами (durak/poker/bluff/domino)
+      boardOn: boardOn,   // включена ли новая настольная игра (shpion)
+      // «Позвать в игру» из компании: открыть игру с комнатами (durak/poker/bluff/domino/shpion)
       openGame: function (mode) {
         if (S.view === 'game') { if (S.gameMode !== mode) setGameMode(mode); else render(); }
         else { S.gameMode = mode; try { localStorage.setItem('game-mode', mode); } catch (e) { /* ничего */ } go('game'); }
@@ -4765,6 +4796,7 @@
     if (window.Poker) window.Poker.init();
     if (window.Bluff) window.Bluff.init();
     if (window.Domino) window.Domino.init();
+    if (window.Shpion) window.Shpion.init();
 
     // Реакция на вход или выход в другой вкладке. Внутри обработчика нельзя ждать запросы к Supabase, поэтому setTimeout.
     sb.auth.onAuthStateChange(function (event, session) {

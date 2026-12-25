@@ -3064,3 +3064,77 @@ button.dm-tile:disabled { cursor: default; }
 .dm-fish { margin: -6px 0 0; text-align: center; font-size: 14px; }
 .dm-final { display: flex; flex-direction: column; gap: 12px; }
 
+
+/* «Шпион» («Настольные»): комнаты на 3–10 человек, игра голосом. Общие кусочки — от «Дурака»/«Домино» (.dk-*, .duel-*). */
+.sp-form, .sp-settings { display: flex; flex-direction: column; gap: 10px; }
+.sp-settings { margin: 4px 0 8px; }
+.sp-step { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sp-step-label { font-size: 15px; }
+.sp-step-ctl { display: inline-flex; align-items: center; gap: 8px; }
+.sp-step-btn { min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; line-height: 1; }
+.sp-step-val { min-width: 76px; text-align: center; font: 600 15px var(--font-mono); }
+.sp-code { padding: 12px; }
+.sp-code-row { display: flex; gap: 8px; }
+.sp-code-in { flex: 1; min-width: 0; min-height: 44px; font: 600 18px var(--font-mono); letter-spacing: 0.2em; text-transform: uppercase; text-align: center; }
+.sp-code-cap { margin: 0; text-align: center; }
+.sp-code-big { margin: 2px 0 8px; text-align: center; font: 700 34px var(--font-mono); letter-spacing: 0.22em; color: var(--accent); }
+.sp-lobby .duel-acts { margin-top: 8px; }
+.sp-bar-acts { display: inline-flex; gap: 6px; }
+.sp-play { display: flex; flex-direction: column; gap: 12px; }
+.sp-clock-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.sp-clock { font: 700 44px var(--font-mono); letter-spacing: 0.04em; line-height: 1.1; color: var(--ink, var(--text)); }
+.sp-clock.small { font-size: 28px; }
+.sp-clock.low { color: var(--accent); }
+.sp-clock.paused { opacity: 0.55; }
+.sp-clock.paused::after { content: ' ⏸'; font-size: 0.5em; vertical-align: middle; }
+/* своя карточка: закрыта, пока не нажмёшь */
+.sp-card {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 132px; padding: 16px;
+  border-radius: 16px; border: 2px dashed var(--line); background: var(--surface); color: var(--text); font: inherit; text-align: center; cursor: pointer;
+}
+.sp-card.open { border-style: solid; border-color: var(--accent); }
+.sp-card.open.spy { border-color: var(--err); }
+.sp-card-hint { font-size: 15px; color: var(--muted); }
+.sp-card-hint::before { content: '🂠'; display: block; font-size: 34px; line-height: 1.2; }
+.sp-card-cap { font: 500 11.5px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.sp-card-title { font-size: 24px; line-height: 1.2; }
+.sp-card.spy .sp-card-title::before { content: '🕵︎ '; }
+.sp-card-role { font-size: 18px; }
+.sp-card-sub { font-size: 14px; color: var(--muted); max-width: 260px; }
+.sp-card-foot { min-height: 1em; }
+.sp-ask, .sp-acts, .sp-accuse, .sp-guess, .sp-vote { display: flex; flex-direction: column; gap: 8px; }
+.sp-ask p, .sp-acts p, .sp-accuse p, .sp-guess p, .sp-vote p { margin: 0; }
+.sp-ask-title { font-size: 16px; }
+.sp-accuse { border-color: var(--accent); }
+.sp-seatbtns { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.sp-seatbtn { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 10px; text-align: left; justify-content: flex-start; }
+.sp-seatbtn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sp-seatbtn small { margin-left: auto; font-size: 11px; white-space: nowrap; }
+.sp-seatbtn[aria-pressed="true"], .sp-place[aria-pressed="true"] { border-color: var(--accent); background: rgba(242, 120, 44, 0.16); color: var(--accent); }
+.sp-seatbtn[aria-pressed="true"]::after, .sp-place[aria-pressed="true"]::after { content: ' ✓'; }
+.sp-yesno .btn { flex: 1; min-height: 48px; }
+.sp-spy-btn { border-color: var(--err); }
+.sp-seats .dk-seat.out { opacity: 0.55; }
+.sp-seats .dk-seat.out .dk-seat-name { text-decoration: line-through; }
+.sp-score { font: 500 12px var(--font-mono); color: var(--muted); white-space: nowrap; }
+.sp-places { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 12px 12px; }
+.sp-places.pick { padding: 0; max-height: 320px; overflow-y: auto; }
+.sp-place { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 13.5px; background: none; color: var(--text); }
+button.sp-place { min-height: 40px; font: inherit; font-size: 14px; }
+.sp-res { display: flex; flex-direction: column; gap: 12px; }
+.sp-result p { margin: 0; }
+.sp-res-me { text-align: center; font-size: 15px; }
+.sp-res-info { display: flex; flex-direction: column; gap: 4px; }
+.sp-res-list .dk-pl { grid-template-columns: minmax(0, 1fr) auto; }
+.sp-res-list .dk-pl .dk-who { grid-column: auto; }
+.sp-res-list .dk-pl.sp-is-spy { border-style: dashed; border-color: var(--err); }
+.sp-scores { display: flex; flex-direction: column; gap: 8px; }
+.sp-scores .dk-pl { grid-template-columns: 34px minmax(0, 1fr) auto; }
+.sp-scores .dk-pl .dk-who { grid-column: auto; }
+.sp-next { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sp-next p { margin: 0; text-align: center; }
+.sp-why { margin: 0; text-align: center; }
+.sp-rules-sheet { max-width: 420px; }
+.sp-rules-sheet .dk-rules-list { padding: 0 0 0 18px; }
+.sp-acts-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sp-acts-row .btn { flex: 1 1 140px; min-height: 48px; }
