@@ -206,11 +206,11 @@ async function testMode(p) {
 // Открыть Игры → Настольные → Шпион
 async function openShpion(p) {
   await p.locator('.bn-item', { hasText: 'Игры' }).click();
-  if (!(await p.locator('.sp:not(.mf)').count())) {
+  if (!(await p.locator('.sp:not(.mf):not(.oc)').count())) {
     await p.locator('.game-switch button', { hasText: 'Настольные' }).click();
     await p.locator('.cards-pick button', { hasText: 'Шпион' }).click();
   }
-  await p.waitForSelector('.sp:not(.mf)', { timeout: 5000 });
+  await p.waitForSelector('.sp:not(.mf):not(.oc)', { timeout: 5000 });
 }
 // Открыть Игры → Настольные → Мафия
 async function openMafia(p) {
@@ -221,4 +221,12 @@ async function openMafia(p) {
   }
   await p.waitForSelector('.mf', { timeout: 5000 });
 }
-module.exports = { testMode, launch, phone, openDurak, openPoker, openBluff, openDomino, openShpion, openMafia, dominoMove, bluffMove, bluffDeck, pokerMove, moveIfMyTurn, chooseOpen, shooter, sleep };
+async function openOneCard(p) {
+  await p.locator('.bn-item', { hasText: 'Игры' }).click();
+  if (!(await p.locator('.oc').count())) {
+    await p.locator('.game-switch button', { hasText: 'Настольные' }).click();
+    await p.locator('.cards-pick button', { hasText: 'Одна карта' }).click();
+  }
+  await p.waitForSelector('.oc', { timeout: 5000 });
+}
+module.exports = { testMode, launch, phone, openDurak, openPoker, openBluff, openDomino, openShpion, openMafia, openOneCard, dominoMove, bluffMove, bluffDeck, pokerMove, moveIfMyTurn, chooseOpen, shooter, sleep };

@@ -118,7 +118,7 @@
     points: null,            // мои баллы: { balance, today, game_today }
     boardPeriod: 'week',
     gameState: null,         // start | play | over, пока открыта вкладка «Игра»
-    gameMode: (function () { try { var m = localStorage.getItem('game-mode'); if (m === 'farm' || m === 'board') m = 'domino'; return m === 'domino' || m === 'shpion' || m === 'mafia' || m === 'zigzag' || m === 'durak' || m === 'poker' || m === 'bluff' || m === 'casino' ? m : 'sector'; } catch (e) { return 'sector'; } })(), // sector | zigzag | durak | poker | bluff | domino | shpion | mafia | casino — что открыто во вкладке «Игры» (Ферма спрятана; старые «farm» и «board» → «Домино»)
+    gameMode: (function () { try { var m = localStorage.getItem('game-mode'); if (m === 'farm' || m === 'board') m = 'domino'; return m === 'domino' || m === 'shpion' || m === 'mafia' || m === 'one_card' || m === 'zigzag' || m === 'durak' || m === 'poker' || m === 'bluff' || m === 'casino' ? m : 'sector'; } catch (e) { return 'sector'; } })(), // sector | zigzag | durak | poker | bluff | domino | shpion | mafia | one_card | casino — что открыто во вкладке «Игры» (Ферма спрятана; старые «farm» и «board» → «Домино»)
     zz: null, zzBox: null,   // игра «Зигзаг», пока она на экране
     zzBoard: { week: null, all: null }, // рейтинг «Зигзага»
     zzBoardPeriod: 'week',
@@ -2359,6 +2359,7 @@
     if (view === 'game' && S.gameMode === 'domino') return 'Домино';
     if (view === 'game' && S.gameMode === 'shpion') return 'Шпион';
     if (view === 'game' && S.gameMode === 'mafia') return 'Мафия';
+    if (view === 'game' && S.gameMode === 'one_card') return 'Одна карта';
     if (view === 'game' && S.gameMode === 'casino') return 'Казино';
     if (view === 'game' && S.gameMode === 'zigzag') return 'Зигзаг';
     if (view === 'game' && S.gameMode === 'durak') return 'Дурак';
@@ -2456,10 +2457,11 @@
     if (view === 'game') {
       render();
       if (S.gameMode === 'casino' && !casinoOn()) S.gameMode = 'sector';
-      if ((S.gameMode === 'shpion' || S.gameMode === 'mafia') && !boardOn(S.gameMode)) S.gameMode = 'domino';
+      if ((S.gameMode === 'shpion' || S.gameMode === 'mafia' || S.gameMode === 'one_card') && !boardOn(S.gameMode)) S.gameMode = 'domino';
       if (S.gameMode === 'domino') { if (window.Domino) window.Domino.enter(); }
       else if (S.gameMode === 'shpion') { if (window.Shpion) window.Shpion.enter(); }
       else if (S.gameMode === 'mafia') { if (window.Mafia) window.Mafia.enter(); }
+      else if (S.gameMode === 'one_card') { if (window.OneCard) window.OneCard.enter(); }
       else if (S.gameMode === 'sector') { loadBoard().then(function () { if (S.view === 'game') fillBoard(); }); if (window.Duels) window.Duels.enter(); }
       else if (S.gameMode === 'durak') { if (window.Durak) window.Durak.enter(); }
       else if (S.gameMode === 'poker') { if (window.Poker) window.Poker.enter(); }
@@ -2488,6 +2490,7 @@
     if ((S.view !== 'game' || S.gameMode !== 'domino') && window.Domino) window.Domino.leave();
     if ((S.view !== 'game' || S.gameMode !== 'shpion') && window.Shpion) window.Shpion.leave();
     if ((S.view !== 'game' || S.gameMode !== 'mafia') && window.Mafia) window.Mafia.leave();
+    if ((S.view !== 'game' || S.gameMode !== 'one_card') && window.OneCard) window.OneCard.leave();
     if (!(S.view === 'game' && S.gameMode === 'casino') && window.Casino) window.Casino.leave();
     if (S.view !== 'cards' && window.Collection) window.Collection.leave();
     if (S.view === 'game') body = viewGame();
@@ -3238,21 +3241,21 @@
   // «Соло» и «Карты» — кнопки с окошком выбора; остальные разделы открываются сразу.
   var SOLO_GAMES = [['sector', 'Сектор', '◎'], ['zigzag', 'Зигзаг', '⤳']];
   function isSoloGame(m) { return m === 'sector' || m === 'zigzag'; }
-  // «Настольные» — тоже окошко выбора: Домино (значок — маленькая кость из domino.js), «Шпион» и «Мафия».
-  // Новые настольные игры включаются переключателями в базе (app_settings.shpion_enabled, mafia_enabled; админу видны всегда) — сайт узнаёт из board_flags.
+  // «Настольные» — тоже окошко выбора: Домино (значок — маленькая кость из domino.js), «Шпион», «Мафия» и «Одна карта».
+  // Новые настольные игры включаются переключателями в базе (app_settings.shpion_enabled, mafia_enabled, one_card_enabled; админу видны всегда) — сайт узнаёт из board_flags.
   function boardOn(k) { return !!(S.boardFlags && S.boardFlags[k]); }
   async function loadBoardFlags() {
     try { var r = await sb.rpc('board_flags'); S.boardFlags = !r.error && r.data ? r.data : {}; } catch (e) { S.boardFlags = {}; }
   }
   var BOARD_ALL = [['domino', 'Домино', function () { return window.Domino && window.Domino.tile ? window.Domino.tile(56, { cls: 'ico-tile', label: '' }) : '▯'; }],
-    ['shpion', 'Шпион', '🕵︎'], ['mafia', 'Мафия', '☾']];
+    ['shpion', 'Шпион', '🕵︎'], ['mafia', 'Мафия', '☾'], ['one_card', 'Одна карта', function () { return el('span', { class: 'oc-ico', 'aria-hidden': 'true', text: '1' }); }]];
   var BOARD_GAMES = [];
   function boardGames() {
     BOARD_GAMES.length = 0;
     BOARD_ALL.forEach(function (g) { if (g[0] === 'domino' || boardOn(g[0])) BOARD_GAMES.push(g); });
     return BOARD_GAMES;
   }
-  function isBoardGame(m) { return m === 'domino' || m === 'shpion' || m === 'mafia'; }
+  function isBoardGame(m) { return m === 'domino' || m === 'shpion' || m === 'mafia' || m === 'one_card'; }
   var GAME_PICKS = {
     solo: { label: 'Соло-игры', list: SOLO_GAMES, is: isSoloGame, cls: 'cards-pick solo-pick' },
     cards: { label: 'Карточные игры', list: CARD_GAMES, is: isCardGame, cls: 'cards-pick' },
@@ -3298,6 +3301,7 @@
     if (mode === 'domino') { if (window.Domino) window.Domino.enter(); }
     else if (mode === 'shpion') { if (window.Shpion) window.Shpion.enter(); }
     else if (mode === 'mafia') { if (window.Mafia) window.Mafia.enter(); }
+    else if (mode === 'one_card') { if (window.OneCard) window.OneCard.enter(); }
     else if (mode === 'sector') { loadBoard().then(function () { if (S.view === 'game' && S.gameMode === 'sector') fillBoard(); }); if (window.Duels) window.Duels.enter(); }
     else if (mode === 'zigzag') loadZzBoard().then(zzBoardLoaded);
     else if (mode === 'durak') { if (window.Durak) window.Durak.enter(); }
@@ -3312,6 +3316,7 @@
     if (mode !== 'domino' && window.Domino) window.Domino.leave();
     if (mode !== 'shpion' && window.Shpion) window.Shpion.leave();
     if (mode !== 'mafia' && window.Mafia) window.Mafia.leave();
+    if (mode !== 'one_card' && window.OneCard) window.OneCard.leave();
   }
 
   /* ----- «Зигзаг» ----- */
@@ -3385,7 +3390,12 @@
 
   function viewGame() {
     if (S.gameMode === 'casino' && !casinoOn()) S.gameMode = 'sector';
-    if ((S.gameMode === 'shpion' || S.gameMode === 'mafia') && !boardOn(S.gameMode)) S.gameMode = 'domino';
+    if ((S.gameMode === 'shpion' || S.gameMode === 'mafia' || S.gameMode === 'one_card') && !boardOn(S.gameMode)) S.gameMode = 'domino';
+    if (S.gameMode === 'one_card') {
+      if (S.game) stopGame();
+      stopZigzag();
+      return [gameSwitch()].concat(window.OneCard ? window.OneCard.view() : [el('p', { class: 'empty', text: '«Одна карта» не загрузилась. Обнови страницу.' })]);
+    }
     if (S.gameMode === 'mafia') {
       if (S.game) stopGame();
       stopZigzag();
@@ -3991,7 +4001,7 @@
       body = el('section', { class: 'card stack adm-card' }, [
         el('h3', { class: 'md-sub', text: 'Тестовые комнаты с ботами' }),
         el('p', { class: 'muted', text: 'Видны только тебе, без ставки и уведомлений. Откроется форма новой комнаты в тестовом режиме.' }),
-        el('div', { class: 'row co-play-acts' }, [gameBtn('Дурак', 'durak', 'Durak'), gameBtn('Покер', 'poker', 'Poker'), gameBtn('Верю — не верю', 'bluff', 'Bluff'), gameBtn('Домино', 'domino', 'Domino'), gameBtn('Шпион', 'shpion', 'Shpion'), gameBtn('Мафия', 'mafia', 'Mafia')])
+        el('div', { class: 'row co-play-acts' }, [gameBtn('Дурак', 'durak', 'Durak'), gameBtn('Покер', 'poker', 'Poker'), gameBtn('Верю — не верю', 'bluff', 'Bluff'), gameBtn('Домино', 'domino', 'Domino'), gameBtn('Шпион', 'shpion', 'Shpion'), gameBtn('Мафия', 'mafia', 'Mafia'), gameBtn('Одна карта', 'one_card', 'OneCard')])
       ]);
     } else {
       body = window.Moderation && window.Moderation.section ? window.Moderation.section(tab) : el('p', { class: 'empty', text: 'Раздел не загрузился. Обнови страницу.' });
@@ -4727,8 +4737,12 @@
       if (!boardOn('mafia')) { toast('«Мафия» пока недоступна'); return; }
       if (room && window.Mafia) window.Mafia.joinCode(room);
     }
-    if (tab === 'durak' || tab === 'poker' || tab === 'bluff' || tab === 'domino' || tab === 'shpion' || tab === 'mafia') {
-      var mod = tab === 'durak' ? window.Durak : tab === 'poker' ? window.Poker : tab === 'bluff' ? window.Bluff : tab === 'shpion' ? window.Shpion : tab === 'mafia' ? window.Mafia : window.Domino;
+    if (tab === 'one_card') {   // приглашение в комнату «Одной карты»: ?tab=one_card&room=КОД
+      if (!boardOn('one_card')) { toast('«Одна карта» пока недоступна'); return; }
+      if (room && window.OneCard) window.OneCard.joinCode(room);
+    }
+    if (tab === 'durak' || tab === 'poker' || tab === 'bluff' || tab === 'domino' || tab === 'shpion' || tab === 'mafia' || tab === 'one_card') {
+      var mod = tab === 'durak' ? window.Durak : tab === 'poker' ? window.Poker : tab === 'bluff' ? window.Bluff : tab === 'shpion' ? window.Shpion : tab === 'mafia' ? window.Mafia : tab === 'one_card' ? window.OneCard : window.Domino;
       if (S.view === 'game' && S.gameMode !== tab) { setGameMode(tab); return; }
       S.gameMode = tab; try { localStorage.setItem('game-mode', tab); } catch (e) { /* ничего */ }
       if (S.view === 'game') { render(); if (mod) mod.enter(); return; }
@@ -4793,8 +4807,8 @@
       siteUrl: siteUrl,
       // своя картинка на аватарке
       avTag: avTag, avHas: avHas, avUrl: avUrl, avAfter: avAfter,
-      boardOn: boardOn,   // включена ли новая настольная игра (shpion, mafia)
-      // «Позвать в игру» из компании: открыть игру с комнатами (durak/poker/bluff/domino/shpion/mafia)
+      boardOn: boardOn,   // включена ли новая настольная игра (shpion, mafia, one_card)
+      // «Позвать в игру» из компании: открыть игру с комнатами (durak/poker/bluff/domino/shpion/mafia/one_card)
       openGame: function (mode) {
         if (S.view === 'game') { if (S.gameMode !== mode) setGameMode(mode); else render(); }
         else { S.gameMode = mode; try { localStorage.setItem('game-mode', mode); } catch (e) { /* ничего */ } go('game'); }
@@ -4812,6 +4826,7 @@
     if (window.Domino) window.Domino.init();
     if (window.Shpion) window.Shpion.init();
     if (window.Mafia) window.Mafia.init();
+    if (window.OneCard) window.OneCard.init();
 
     // Реакция на вход или выход в другой вкладке. Внутри обработчика нельзя ждать запросы к Supabase, поэтому setTimeout.
     sb.auth.onAuthStateChange(function (event, session) {
