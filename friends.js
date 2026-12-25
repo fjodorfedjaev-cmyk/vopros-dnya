@@ -74,11 +74,13 @@
       btn.setAttribute('aria-expanded', 'true');
       function outside(e) { if (!wrap.contains(e.target)) closeMenu(); }
       function key(e) { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(); btn.focus(); } }
-      document.addEventListener('click', outside, true);
+      // нажатие мимо (и на iPhone), «Назад» и смена вкладки — общий механизм сайта (popRegister); без него — как раньше, по click
+      var unreg = A.popRegister ? A.popRegister(wrap, closeMenu) : null;
+      if (!unreg) document.addEventListener('click', outside, true);
       document.addEventListener('keydown', key, true);
       menuClose = function () {
         menu.remove(); btn.setAttribute('aria-expanded', 'false');
-        document.removeEventListener('click', outside, true);
+        if (unreg) unreg(); else document.removeEventListener('click', outside, true);
         document.removeEventListener('keydown', key, true);
       };
       var first = menu.querySelector('.menu-item:not([disabled])'); if (first) first.focus({ preventScroll: true });
@@ -217,7 +219,7 @@
       };
       acts.append(b, el('button', { type: 'button', class: 'btn', text: 'Отмена', onclick: close }));
     }
-    var av = A.avatar(p.name, p.color, false, p.avatar); av.classList.add('pf-av');
+    var av = A.avatar(p.name, p.color, false, p.avatar); av.classList.add('pf-av'); if (p.user_id && A.avTag) A.avTag(av, p.user_id);
     sheet.append(el('button', { type: 'button', class: 'pf-close kc-close', 'aria-label': 'Закрыть', text: '×', onclick: close }),
       el('div', { class: 'pf-head' }, [av, el('h2', { class: 'pf-name', text: p.name || 'Участник' })]),
       el('p', { class: 'muted', text: 'Приглашает тебя в друзья. У тебя уже есть аккаунт, поэтому это просто заявка в друзья.' }),

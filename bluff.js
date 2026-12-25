@@ -99,7 +99,7 @@
   }
 
   function avatars(players) {
-    return el('span', { class: 'dk-avs' }, (players || []).slice(0, 6).map(function (p) { return A.avatar(p.name, p.color, true, p.avatar); }));
+    return el('span', { class: 'dk-avs' }, (players || []).slice(0, 6).map(function (p) { var a = A.avatar(p.name, p.color, true, p.avatar); return p.id && !p.bot && A.avTag ? A.avTag(a, p.id) : a; }));
   }
 
   function roomRow(r) {

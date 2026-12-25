@@ -215,7 +215,7 @@
 
   function avatar(name, color, small, emoji) {
     var first = Array.from(String(name || '?'))[0] || '?';
-    var a = el('span', { class: 'avatar' + (small ? ' sm' : '') + (emoji ? ' emoji' : ''), 'aria-hidden': 'true', text: emoji || first.toUpperCase() });
+    var a = el('span', { class: 'avatar' + (small ? ' sm' : '') + (emoji ? ' emoji' : ''), 'aria-hidden': 'true', text: emoji || first.toUpperCase(), 'data-l': first.toUpperCase() });
     a.style.setProperty('--c', safeColor(color));
     if (!emoji && isLight(color)) a.style.color = '#1A1A1A'; // на светлом цвете буква тёмная
     return a;
@@ -234,25 +234,53 @@
     });
     return b;
   }
-  /* ----- Своя картинка на аватарке (avatars_01): путь — avatar_paths (только тех, чей профиль мне виден; блокировки внутри),
-     картинка — временная ссылка хранилища на час (createSignedUrls; хранилище само проверяет видимость). Нет картинки или
-     не загрузилась — обычная аватарка (смайлик или буква). Аватарки с номером человека помечены data-av. ----- */
-  var AV = { path: {}, at: {}, url: {}, want: {}, timer: null, after: [] };
-  var AV_TTL = 3600, AV_RECHECK = 10 * 60 * 1000;
+  /* ----- Своя картинка на аватарке: путь — avatar_paths (всем, кто видит ник; блокировки в обе стороны скрывают —
+     avatars_02), картинка — временная ссылка хранилища на час (createSignedUrls; хранилище само проверяет то же).
+     У кого есть картинка, смайлик не показывается нигде: пока картинка грузится, ссылка обновляется или файл не открылся —
+     нейтральный круг с первой буквой имени (класс pic-wait). Кто с картинкой — телефон помнит (localStorage av-pic),
+     чтобы и при открытии сайта сразу рисовать букву, а не смайлик. Аватарки с номером человека помечены data-av. ----- */
+  var AV = { path: {}, at: {}, url: {}, want: {}, timer: null, after: [], known: null };
+  var AV_TTL = 3600, AV_RECHECK = 5 * 60 * 1000;
+  function avKnown() {
+    if (!AV.known) { try { AV.known = JSON.parse(localStorage.getItem('av-pic') || '{}') || {}; } catch (e) { AV.known = {}; } }
+    return AV.known;
+  }
+  function avRemember(uid, has) {
+    var k = avKnown();
+    if (!!k[uid] === has) return;
+    if (has) k[uid] = 1; else delete k[uid];
+    var keys = Object.keys(k); if (keys.length > 500) keys.slice(0, keys.length - 500).forEach(function (x) { delete k[x]; });
+    try { localStorage.setItem('av-pic', JSON.stringify(k)); } catch (e) { /* без хранилища тоже работает */ }
+  }
   function avTag(a, uid) {
     if (!a || !uid) return a;
     a.setAttribute('data-av', uid);
     var p = AV.path[uid], u = p && AV.url[p];
     if (p === undefined || Date.now() - (AV.at[uid] || 0) > AV_RECHECK || (p && !(u && u.exp > Date.now()))) avWant(uid);
-    avShow(a, u && u.url && u.exp > Date.now() ? u.url : null);
+    var has = p === undefined ? !!avKnown()[uid] : !!p;
+    avShow(a, u && u.url && u.exp > Date.now() ? u.url : null, has);
     return a;
   }
-  function avShow(a, url) {
+  // Буква вместо смайлика (у кого есть своя картинка) — и обратно, если картинку убрали.
+  function avLetter(a, on) {
+    var t = a.firstChild && a.firstChild.nodeType === 3 ? a.firstChild : null;
+    if (on && !a.classList.contains('pic-wait')) {
+      a.setAttribute('data-t', t ? t.nodeValue : ''); a.setAttribute('data-e', a.classList.contains('emoji') ? '1' : '');
+      if (t) t.nodeValue = a.getAttribute('data-l') || '?';
+      a.classList.remove('emoji'); a.classList.add('pic-wait');
+    } else if (!on && a.classList.contains('pic-wait')) {
+      if (t) t.nodeValue = a.getAttribute('data-t') || '';
+      if (a.getAttribute('data-e') === '1') a.classList.add('emoji');
+      a.removeAttribute('data-t'); a.removeAttribute('data-e'); a.classList.remove('pic-wait');
+    }
+  }
+  function avShow(a, url, has) {
     var img = a.querySelector('img.av-img');
+    avLetter(a, !!(url || has));
     if (!url) { if (img) img.remove(); a.classList.remove('pic'); return; }
     if (!img) {
-      img = el('img', { class: 'av-img', alt: '', decoding: 'async' });
-      img.addEventListener('error', function () { img.remove(); a.classList.remove('pic'); });
+      img = el('img', { class: 'av-img', alt: '', decoding: 'async', loading: 'lazy' });
+      img.addEventListener('error', function () { img.remove(); a.classList.remove('pic'); });   // не открылась — остаётся буква
       a.appendChild(img);
     }
     if (img.getAttribute('src') !== url) img.setAttribute('src', url);
@@ -270,7 +298,7 @@
       var got = {}; (r.data || []).forEach(function (x) { got[x.user_id] = x.path; });
       var need = [];
       uids.forEach(function (u) {
-        AV.path[u] = got[u] || null; AV.at[u] = now;
+        AV.path[u] = got[u] || null; AV.at[u] = now; avRemember(u, !!got[u]);
         var p = got[u]; if (p && !(AV.url[p] && AV.url[p].exp > now + 60000) && need.indexOf(p) < 0) need.push(p);
       });
       if (need.length) {
@@ -284,7 +312,7 @@
     }
     uids.forEach(function (u) {
       var p = AV.path[u], x = p && AV.url[p];
-      Array.prototype.forEach.call(document.querySelectorAll('[data-av="' + u + '"]'), function (a) { avShow(a, x && x.url ? x.url : null); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-av="' + u + '"]'), function (a) { avShow(a, x && x.url ? x.url : null, !!p); });
     });
     var wait = AV.after; AV.after = [];
     wait.forEach(function (w) { if (uids.indexOf(w.uid) >= 0) { try { w.fn(!!AV.path[w.uid]); } catch (e) { /* ничего */ } } else AV.after.push(w); });
@@ -649,7 +677,7 @@
       var m = id === S.userId && S.profile
         ? { name: S.profile.display_name, color: S.profile.color, avatar: S.profile.avatar }
         : memberOf(id);
-      box.appendChild(avatar(m.name, m.color, true, m.avatar));
+      box.appendChild(avTag(avatar(m.name, m.color, true, m.avatar), id));
     });
     if (userIds.length > 3) box.appendChild(el('span', { class: 'more-n', text: '+' + (userIds.length - 3) }));
     return box;
@@ -675,20 +703,113 @@
   // это окошко не трогают (так в списках карточных игр: «Новая комната» и «История игр» открыты одновременно).
   var dismissers = {};
   var CONTROLS = 'button, a, summary, input, select, textarea, label, [role="button"], [contenteditable]';
-  function dismissible(key, close, opts) { dismissers[key] = { close: close, blankOnly: !!(opts && opts.blankOnly) }; }
-  function onOutsideClick(ev) {
-    var t = ev.target;
-    if (!t || !t.closest || t.closest('.celebrate, .kc-overlay, .kr, .farm-back, .set-back, .set-pop, .picker, .menu')) return;
-    var todo = [];
+  // opts.pass — нажатие мимо закрывает окошко, и нажатая кнопка тоже срабатывает (комментарии, правка ответа: это часть
+  // страницы, а не всплывающее меню). Без pass (меню, выбор, «Выйти?») первое нажатие мимо только закрывает окошко —
+  // кнопка под пальцем не срабатывает — и кнопка «Назад» на телефоне закрывает его.
+  function dismissible(key, close, opts) { dismissers[key] = { close: close, blankOnly: !!(opts && opts.blankOnly), pass: !!(opts && opts.pass) }; }
+  // Меню, которые сами следят за собой (меню «⋯» в «Друзьях», предупреждение переплавки): popRegister(узел, закрыть, opts) —
+  // вернёт функцию «снять»; opts.pass — как у dismissible.
+  var popsExtra = [];
+  function popRegister(node, close, opts) {
+    var p = { node: node, close: close, pass: !!(opts && opts.pass) };
+    popsExtra.push(p);
+    return function () { popsExtra = popsExtra.filter(function (x) { return x !== p; }); };
+  }
+  function safeRun(fn) { try { fn(); } catch (e) { /* не страшно */ } }
+  // Что закрывает нажатие по t: { now: [меню — закрыть сразу, нажатие проглотить], later: [части страницы — после нажатия] }
+  function outsideOf(t) {
+    var res = { now: [], later: [] };
+    if (!t || !t.closest) return res;
+    // нажатие внутри окна поверх экрана закрывает только то, что лежит в этом же окне (меню «⋯» в листе снизу)
+    var ovT = t.closest('.celebrate, .kc-overlay, .kr, .farm-back, .set-back, .set-pop');
+    function sameLayer(node) { return !ovT || ovT.contains(node); }
+    var inMenu = !!t.closest('.picker, .menu');
+    // кнопка, открывшая это же меню, тоже «мимо»: касание закрывает (как и раньше), click проглатывается
+    if (openPicker && !ovT && !inMenu) res.now.push(closePicker);
+    popsExtra.slice().forEach(function (p) {
+      if (!p.node.isConnected) { popsExtra = popsExtra.filter(function (x) { return x !== p; }); return; }
+      if (!p.node.contains(t) && sameLayer(p.node)) (p.pass ? res.later : res.now).push(p.close);
+    });
+    if (inMenu) return res;
     var onControl = !!t.closest(CONTROLS);
     document.querySelectorAll('[data-dismiss]').forEach(function (node) {
       var key = node.getAttribute('data-dismiss');
-      if (node.contains(t) || t.closest('[data-dismiss-trigger="' + key + '"]')) return;
+      if (node.contains(t) || !sameLayer(node) || t.closest('[data-dismiss-trigger="' + key + '"]')) return;
       var d = dismissers[key];
       if (!d || (d.blankOnly && onControl)) return;
-      todo.push(d.close);
+      (d.pass || d.blankOnly ? res.later : res.now).push(d.close);
     });
-    if (todo.length) setTimeout(function () { todo.forEach(function (fn) { try { fn(); } catch (e) { /* не страшно */ } }); }, 0);
+    return res;
+  }
+  // На iPhone Safari не присылает click, если нажали на «пустое» место (не кнопку), поэтому «мимо» ловим по касанию:
+  // палец опустили и подняли почти на том же месте (не прокрутка). Обычный click — для мыши и клавиатуры.
+  var TAP = { start: null, at: 0, swallowUntil: 0, later: null };
+  function runLater() { var l = TAP.later; TAP.later = null; if (l) l.forEach(safeRun); }
+  function onTapDown(ev) {
+    if (ev.isPrimary === false || (ev.pointerType === 'mouse' && ev.button !== 0)) { TAP.start = null; return; }
+    TAP.start = { x: ev.clientX, y: ev.clientY, t: Date.now(), target: ev.target };
+    TAP.swallowUntil = 0;   // новое касание — «проглатывать» можно только click от того касания, которое закрыло меню
+  }
+  function onTapUp(ev) {
+    var st = TAP.start; TAP.start = null;
+    if (!st || Math.abs(ev.clientX - st.x) > 12 || Math.abs(ev.clientY - st.y) > 12 || Date.now() - st.t > 900) return;
+    TAP.at = Date.now();
+    var r = outsideOf(st.target);
+    // нижнее меню вкладок — не «мимо»: вкладка сменится сразу (меню при этом закроется)
+    if (r.now.length) { if (!(st.target.closest && st.target.closest('.bottom-nav'))) TAP.swallowUntil = Date.now() + 700; r.now.forEach(safeRun); }
+    if (r.later.length) { TAP.later = r.later; setTimeout(runLater, 450); }   // после самого нажатия (click), чтобы кнопка успела сработать
+  }
+  function onOutsideClick(ev) {
+    if (TAP.swallowUntil && Date.now() < TAP.swallowUntil) {
+      // первое нажатие мимо меню только закрыло его — кнопку под пальцем не нажимаем
+      TAP.swallowUntil = 0; ev.preventDefault(); ev.stopPropagation(); if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+      return;
+    }
+    if (Date.now() - TAP.at < 900) { if (TAP.later) setTimeout(runLater, 0); return; }   // касание уже обработано
+    var r = outsideOf(ev.target), todo = r.now.concat(r.later);
+    if (todo.length) setTimeout(function () { todo.forEach(safeRun); }, 0);
+  }
+  // Кнопка «Назад» на телефоне закрывает верхнее окошко: пока что-то открыто, в истории браузера лежит один лишний шаг.
+  // Окна поверх экрана (мини-профиль, «Что нового», листы снизу) закрываются так же, как нажатием по их фону.
+  var POPH = { pushed: false, skip: false, timer: null };
+  function topOverlay() { var all = document.querySelectorAll('.kc-overlay'); return all.length ? all[all.length - 1] : null; }
+  function backTargets() {
+    var list = [];
+    if (openPicker) list.push(closePicker);
+    popsExtra.forEach(function (p) { if (p.node.isConnected && !p.pass) list.push(p.close); });
+    document.querySelectorAll('[data-dismiss]').forEach(function (node) {
+      var d = dismissers[node.getAttribute('data-dismiss')];
+      if (d && !d.pass && !d.blankOnly) list.push(d.close);
+    });
+    var ov = topOverlay();
+    if (ov) list.push(function () { ov.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    return list;
+  }
+  function popSync() {
+    POPH.timer = null;
+    var open = backTargets().length > 0;
+    if (open && !POPH.pushed) { try { history.pushState({ vdPop: 1 }, ''); POPH.pushed = true; } catch (e) { /* без истории тоже работает */ } }
+    else if (!open && POPH.pushed && history.state && history.state.vdPop) { POPH.pushed = false; POPH.skip = true; try { history.back(); } catch (e) { POPH.skip = false; } }
+    else if (!open && POPH.pushed) POPH.pushed = false;
+  }
+  function popSyncSoon() { if (!POPH.timer) POPH.timer = setTimeout(popSync, 0); }
+  window.addEventListener('popstate', function () {
+    if (POPH.skip) { POPH.skip = false; return; }
+    if (!POPH.pushed) return;
+    POPH.pushed = false;
+    var list = backTargets();
+    if (list.length) safeRun(list[0]);   // одно окошко за раз; если открыто ещё — шаг вернётся
+    popSyncSoon();
+  });
+  // Ушёл на другую вкладку — меню и выборы закрываются (то, где можно что-то потерять, не трогаем: pass и blankOnly)
+  function closeMenus() {
+    closePicker();
+    popsExtra.slice().forEach(function (p) { if (p.node.isConnected && !p.pass) safeRun(p.close); });
+    document.querySelectorAll('[data-dismiss]').forEach(function (node) {
+      var d = dismissers[node.getAttribute('data-dismiss')];
+      if (d && !d.pass && !d.blankOnly) safeRun(d.close);
+    });
+    S.gamePick = null;
   }
 
   // Реакции под чужим ответом или комментарием: уже поставленные реакции и кнопка 🙂+ с окном выбора.
@@ -873,7 +994,7 @@
     }
     toggle.addEventListener('click', function (ev) { ev.stopPropagation(); setOpen(!S.openComments[answerId]); });
     toggle.setAttribute('data-dismiss-trigger', 'cmt:' + answerId);
-    dismissible('cmt:' + answerId, function () { if (S.openComments[answerId]) setOpen(false); });   // черновик остаётся в S.commentDrafts
+    dismissible('cmt:' + answerId, function () { if (S.openComments[answerId]) setOpen(false); }, { pass: true });   // черновик остаётся в S.commentDrafts
 
     function closeMenu() { menuFor = null; confirmFor = null; draw(); flushStale(); }
     function openMenu(id) {
@@ -2279,7 +2400,7 @@
   }
 
   async function go(view) {
-    closePicker();
+    closeMenus();
     if (view === 'mod') { S.admTab = 'reports'; view = 'admin'; }   // «Модерация» теперь — раздел «Жалобы» в «Админ»
     // старые ссылки на «Казино» — теперь это режим во вкладке «Игры»
     if (view === 'casino') { S.gameMode = casinoOn() ? 'casino' : 'sector'; try { localStorage.setItem('game-mode', S.gameMode); } catch (e) { /* ничего */ } view = 'game'; }
@@ -2653,7 +2774,7 @@
         S.editing = false; S.draft = '';
         fillAnswer(sect);
         if (S.kind === 'fill') updateBlank(m.body);
-      });
+      }, { pass: true });
     } else {
       sect.removeAttribute('data-dismiss');
     }
@@ -4620,6 +4741,7 @@
       me: function () { return S.userId; }, members: function () { return S.members || []; },
       setGameState: function (st) { S.gameState = st; }, rerender: function () { render(); },
       dismissible: dismissible,  // временное окошко закрывается нажатием мимо (см. onOutsideClick)
+      popRegister: popRegister,  // меню со своим узлом: нажатие мимо, «Назад», смена вкладки
       // модерация (moderation.js)
       showMsg: showMsg, showError: showError, mod: function () { return S.mod || {}; },
       extra: function () { return S.extra || {}; }, extraSet: function (o) { S.extra = Object.assign(S.extra || {}, o); },
@@ -4691,7 +4813,12 @@
     // Окно реакций закрывается кликом мимо него или клавишей Esc.
     document.addEventListener('click', function () { closePicker(); });
     // Остальные временные окошки — тоже нажатием мимо (до обработчиков кнопок, которые останавливают всплытие).
-    document.addEventListener('click', onOutsideClick, true);
+    window.addEventListener('click', onOutsideClick, true);
+    window.addEventListener('pointerdown', onTapDown, true);
+    window.addEventListener('pointerup', onTapUp, true);
+    window.addEventListener('pointercancel', function () { TAP.start = null; }, true);
+    // «Назад» на телефоне: следим, открыто ли окошко (меню, выбор, окно поверх экрана)
+    if (window.MutationObserver) new MutationObserver(popSyncSoon).observe(document.body, { childList: true, subtree: true });
     document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { closePicker(); if (S.profileOpen) closeSetPop(); } });
     boot();
   }

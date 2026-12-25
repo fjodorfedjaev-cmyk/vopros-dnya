@@ -215,7 +215,7 @@
   }
 
   function avatars(players) {
-    return el('span', { class: 'dk-avs' }, (players || []).slice(0, 4).map(function (p) { return A.avatar(p.name, p.color, true, p.avatar); }));
+    return el('span', { class: 'dk-avs' }, (players || []).slice(0, 4).map(function (p) { var a = A.avatar(p.name, p.color, true, p.avatar); return p.id && !p.bot && A.avTag ? A.avTag(a, p.id) : a; }));
   }
   function playersText(n) { return n + (n % 10 >= 2 && n % 10 <= 4 && (n < 12 || n > 14) ? ' игрока' : ' игроков'); }
 

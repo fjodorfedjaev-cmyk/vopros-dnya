@@ -1,5 +1,5 @@
 -- АВАТАРКИ: самоотменяющийся тест (база Supabase, после 01_avatars.sql). В конце намеренно падает — всё откатывается.
--- A, B (друг A), C (чужой), D (удалит аккаунт), M — модератор. Файлы в хранилище тест не кладёт: проверяет базу
+-- A, B (друг A), C (незнакомый: не друг и не в компании), D (удалит аккаунт), M — модератор. Файлы в хранилище тест не кладёт: проверяет базу
 -- (пути, кто может получить ссылку — avatar_can_read, ровно то, что спрашивает политика хранилища).
 do $test$
 declare
@@ -14,7 +14,7 @@ begin
   insert into public.friendships (user_a, user_b) values (least(ua, ub), greatest(ua, ub)), (least(ua, um), greatest(ua, um)), (least(ud, ub), greatest(ud, ub));
   p1 := ua || '/a1.webp'; p2 := ua || '/a2.webp'; p3 := ua || '/a3.webp'; pd := ud || '/d1.webp';
 
-  -- 1. Загрузка (как делает Edge Function): путь своего человека; своя видна, друг видит, чужой — нет
+  -- 1. Загрузка (как делает Edge Function): путь своего человека; своя видна, друг видит, незнакомый тоже (с 25.12.2026: видит ник — видит картинку)
   perform public.avatar_set(ua, p1, 12000, 'image/webp');
   perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
   v := public.avatar_status();
@@ -23,8 +23,8 @@ begin
   t := t || '|' || (select count(*) from public.avatar_paths(array[ua, uc]) x where x.path = p1) || '/' || public.avatar_can_read(p1)::text;
   perform set_config('request.jwt.claims', json_build_object('sub', uc, 'role', 'authenticated')::text, true);
   t := t || '|' || (select count(*) from public.avatar_paths(array[ua])) || '/' || public.avatar_can_read(p1)::text;
-  res := res || case when t = p1 || '/2/true|1/true|0/false'
-    then E'ok   1 своя картинка: путь и «осталось 2 из 3»; друг видит и может получить ссылку; чужой — нет\n' else E'FAIL 1 ' || t || E'\n' end;
+  res := res || case when t = p1 || '/2/true|1/true|1/true'
+    then E'ok   1 своя картинка: путь и «осталось 2 из 3»; друг и незнакомый видят и могут получить ссылку\n' else E'FAIL 1 ' || t || E'\n' end;
 
   -- 2. Блокировка скрывает: B заблокировал A — ни пути, ни ссылки
   insert into public.user_blocks (blocker, blocked) values (ub, ua);
@@ -91,9 +91,9 @@ begin
   begin perform public.report_content('avatar', ua::text, 'abuse'); t := t || '/none'; exception when others then t := t || '/' || sqlerrm; end;
   perform set_config('request.jwt.claims', json_build_object('sub', um, 'role', 'authenticated')::text, true);
   v := (select x from jsonb_array_elements(public.mod_reports('open')) x where (x ->> 'id')::bigint = rid);
-  res := res || case when (select target_id from public.reports where id = rid) = ua || '/a5.webp' and e = 'report_duplicate' and t = 'report_not_found/report_not_found'
+  res := res || case when (select target_id from public.reports where id = rid) = ua || '/a5.webp' and e = 'report_duplicate' and t = 'report_not_found/none'
       and (v -> 'current' ->> 'same') = 'true' and public.avatar_can_read(ua || '/a5.webp')
-    then E'ok   7 жалоба запомнила картинку; повтор — report_duplicate; без своей картинки и чужому — report_not_found; модератор видит её в списке\n'
+    then E'ok   7 жалоба запомнила картинку; повтор — report_duplicate; без своей картинки — report_not_found; незнакомый тоже может пожаловаться; модератор видит её в списке\n'
     else E'FAIL 7 ' || e || ' ' || t || ' ' || coalesce(v::text, '-') || E'\n' end;
 
   -- 8. Человек сменил картинку — старая (из жалобы) остаётся для модератора и не стирается
@@ -111,11 +111,13 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', um, 'role', 'authenticated')::text, true);
   perform public.mod_decide(rid, 'avatar_remove', 'неприлично');
   begin perform public.avatar_begin(ua); e := 'none'; exception when others then e := sqlerrm; end;
-  res := res || case when (select avatar_path from public.profiles where id = ua) is null and e = 'avatar_banned'
+  perform set_config('request.jwt.claims', json_build_object('sub', uc, 'role', 'authenticated')::text, true);
+  t := (select count(*) from public.avatar_paths(array[ua]))::text || '/' || public.avatar_can_read(ua || '/a6.webp')::text;
+  res := res || case when (select avatar_path from public.profiles where id = ua) is null and e = 'avatar_banned' and t = '0/false'
       and (select until from public.avatar_bans where user_id = ua) between now() + interval '6 days 23 hours' and now() + interval '7 days 1 hour'
       and exists (select 1 from public.moderation_log l where l.report_id = rid and l.action = 'avatar_remove' and l.moderator = um)
       and (select status from public.reports where id = rid) = 'actioned' and (select removed_reason from public.avatar_files where path = ua || '/a6.webp') = 'moderator'
-    then E'ok   9 «Убрать аватарку»: стандартная, загрузка 7 дней — avatar_banned, решение в журнале, жалоба закрыта\n' else E'FAIL 9 ' || e || E'\n' end;
+    then E'ok   9 «Убрать аватарку»: стандартная, незнакомому больше не видна, загрузка 7 дней — avatar_banned, решение в журнале, жалоба закрыта\n' else E'FAIL 9 ' || e || ' ' || t || E'\n' end;
 
   -- 10. Стирание: картинка из закрытой жалобы хранится 90 дней, потом — в список; отметка «стёрт»
   t := (select count(*) from public.avatar_purge_list(500) x where x.path = ua || '/a6.webp')::text;
@@ -157,6 +159,15 @@ begin
       and (select avatar_path from public.profiles where id = ua) = ua || '/a7.webp'
     then E'ok   12 старые виды жалоб и «Отклонить» — как раньше; «Предупредить» за аватарку — свой текст; «Скрыть» к аватарке нельзя\n'
     else E'FAIL 12 ' || e || E'\n' end;
+
+  -- 14. Незнакомый заблокировал — картинку не видит и пожаловаться не может; в обратную сторону тоже скрыто (с 25.12.2026)
+  perform set_config('request.jwt.claims', json_build_object('sub', uc, 'role', 'authenticated')::text, true);
+  insert into public.user_blocks (blocker, blocked) values (uc, ua);
+  t := (select count(*) from public.avatar_paths(array[ua]))::text || '/' || public.avatar_can_read(ua || '/a7.webp')::text;
+  begin perform public.report_content('avatar', ua::text, 'spam'); t := t || '/none'; exception when others then t := t || '/' || sqlerrm; end;
+  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
+  t := t || '|' || (select count(*) from public.avatar_paths(array[ub, uc]))::text;
+  res := res || case when t = '0/false/report_not_found|0' then E'ok   14 незнакомый заблокировал: картинку не видит и пожаловаться не может; в обратную сторону тоже скрыто\n' else E'FAIL 14 ' || t || E'\n' end;
 
   -- 13. Гость не может ничего
   perform set_config('request.jwt.claims', '{}', true);

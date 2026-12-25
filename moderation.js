@@ -398,7 +398,7 @@
       catch (e) { A.showError(msg, e); b.disabled = false; }
     };
     return el('div', { class: 'card md-block-row' }, [
-      A.avatar(x.name, x.color, true, x.avatar),
+      A.avTag ? A.avTag(A.avatar(x.name, x.color, true, x.avatar), x.user_id) : A.avatar(x.name, x.color, true, x.avatar),
       el('span', { class: 'md-block-name' }, [el('b', { text: x.name || 'Без имени' }), el('br'), el('span', { class: 'muted', text: 'с ' + when(x.since) + (x.note ? ' · ' + x.note : '') })]),
       b, msg
     ]);

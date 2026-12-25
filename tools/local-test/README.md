@@ -129,6 +129,14 @@ DB=md WIDTH=360 HEIGHT=740 node domino-players.js 4
 psql -h /tmp -p 5433 -U postgres -d md -c "$(cat ../../supabase/domino/99_test.sql)"   # тест базы
 ```
 
+Картинки на аватарках и окошки (25.12.2026), та же база `md` (каждый сценарий — на свежей: `./full-db.sh md`):
+
+```bash
+DB=md node avatar-places.js   # своя картинка во всех местах, круг с буквой, смена картинки (shim: localStorage mock-avatars / mock-av-broken)
+DB=md node popups.js          # меню и окошки: касание мимо как на iPhone, «Назад», смена вкладки, 360 px
+DB=md node dismiss.js         # комментарии, правка ответа, «Новая комната», «Выйти»
+```
+
 «Наблюдать» (база с миграциями наблюдения; сервер — `DB=wt node server.js`):
 
 ```bash

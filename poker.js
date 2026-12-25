@@ -207,7 +207,7 @@
   }
 
   function avatars(players) {
-    return el('span', { class: 'dk-avs' }, (players || []).slice(0, 6).map(function (p) { return A.avatar(p.name, p.color, true, p.avatar); }));
+    return el('span', { class: 'dk-avs' }, (players || []).slice(0, 6).map(function (p) { var a = A.avatar(p.name, p.color, true, p.avatar); return p.id && !p.bot && A.avTag ? A.avTag(a, p.id) : a; }));
   }
 
   function tableRow(t) {
@@ -610,7 +610,8 @@
     var turn = st.status === 'play' && st.turn === p.seat;
     var win = winOf(st, p.seat);
     var tag = win > 0 ? '+' + fmt(win) : p.in_hand && p.act ? ACTS[p.act] || '' : !p.in_hand && st.status === 'play' ? 'ждёт' : '';
-    var head = [A.avatar(p.name, p.color, true, p.avatar), el('span', { class: 'dk-opp-name', text: p.name })];
+    var av = A.avatar(p.name, p.color, true, p.avatar); if (p.id && !p.bot && A.avTag) A.avTag(av, p.id);   // своя картинка, если есть
+    var head = [av, el('span', { class: 'dk-opp-name', text: p.name })];
     if (st.button === p.seat && (st.status === 'play' || st.result)) head.push(el('span', { class: 'pk-d', 'aria-label': 'Дилер', text: 'D' }));
     var x = p.bot && st.test && st.creator ? el('button', { type: 'button', class: 'x pk-x', 'aria-label': 'Убрать ' + p.name, text: '×', disabled: K.busy,
       onclick: function () { act('poker_remove_bot', { p_bot: p.id }); } }) : null;
