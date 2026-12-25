@@ -3138,3 +3138,23 @@ button.sp-place { min-height: 40px; font: inherit; font-size: 14px; }
 .sp-rules-sheet .dk-rules-list { padding: 0 0 0 18px; }
 .sp-acts-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .sp-acts-row .btn { flex: 1 1 140px; min-height: 48px; }
+
+/* ---------- «Мафия» (mafia.js): поверх общих стилей «Шпиона» (sp-*) ---------- */
+.mf-night, .mf-day, .mf-vote, .mf-verdict { display: flex; flex-direction: column; gap: 10px; }
+.mf-night p, .mf-day p, .mf-vote p, .mf-verdict p { margin: 0; }
+.mf-phase-title { font-size: 18px; font-weight: 600; text-align: center; }
+.mf-play.mf-dark .mf-night { background: #15171D; border-color: #2B2F3A; }
+.mf-play.mf-dark .mf-phase-title::before { content: '☾ '; }
+.mf-news { font-size: 16px; text-align: center; }
+.mf-card .sp-card-role { font-size: 15px; }
+.mf-team-marks { border-left: 3px solid var(--line); padding-left: 8px; }
+.mf-votes { display: flex; flex-direction: column; gap: 4px; }
+.mf-votes-list, .mf-hist { margin: 0; padding: 0 0 0 18px; font-size: 14px; display: flex; flex-direction: column; gap: 2px; }
+.mf-hist { padding: 4px 12px 12px 30px; }
+.mf-seats .dk-seat.out .dk-seat-name { text-decoration: none; }
+.mf-role-tag { font: 500 12px var(--font-mono); color: var(--muted); white-space: nowrap; }
+.mf-final .dk-pl.sp-is-spy .mf-role-tag { color: var(--err); }
+/* кнопка игрока с пометкой («команда», «это ты», «спросил(а) тебя»): пометка — второй строкой, имя не обрезается */
+.sp-seatbtn:has(small) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 0; align-content: center; }
+.sp-seatbtn:has(small) > :first-child { grid-row: span 2; }
+.sp-seatbtn:has(small) small { margin-left: 0; grid-column: 2; line-height: 1.2; }

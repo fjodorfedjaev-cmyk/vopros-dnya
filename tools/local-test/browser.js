@@ -206,10 +206,19 @@ async function testMode(p) {
 // Открыть Игры → Настольные → Шпион
 async function openShpion(p) {
   await p.locator('.bn-item', { hasText: 'Игры' }).click();
-  if (!(await p.locator('.sp').count())) {
+  if (!(await p.locator('.sp:not(.mf)').count())) {
     await p.locator('.game-switch button', { hasText: 'Настольные' }).click();
     await p.locator('.cards-pick button', { hasText: 'Шпион' }).click();
   }
-  await p.waitForSelector('.sp', { timeout: 5000 });
+  await p.waitForSelector('.sp:not(.mf)', { timeout: 5000 });
 }
-module.exports = { testMode, launch, phone, openDurak, openPoker, openBluff, openDomino, openShpion, dominoMove, bluffMove, bluffDeck, pokerMove, moveIfMyTurn, chooseOpen, shooter, sleep };
+// Открыть Игры → Настольные → Мафия
+async function openMafia(p) {
+  await p.locator('.bn-item', { hasText: 'Игры' }).click();
+  if (!(await p.locator('.mf').count())) {
+    await p.locator('.game-switch button', { hasText: 'Настольные' }).click();
+    await p.locator('.cards-pick button', { hasText: 'Мафия' }).click();
+  }
+  await p.waitForSelector('.mf', { timeout: 5000 });
+}
+module.exports = { testMode, launch, phone, openDurak, openPoker, openBluff, openDomino, openShpion, openMafia, dominoMove, bluffMove, bluffDeck, pokerMove, moveIfMyTurn, chooseOpen, shooter, sleep };

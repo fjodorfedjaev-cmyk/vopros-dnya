@@ -553,7 +553,8 @@
         el('button', { type: 'button', class: 'btn', text: 'Покер', onclick: function () { A.openGame('poker'); } }),
         el('button', { type: 'button', class: 'btn', text: 'Верю — не верю', onclick: function () { A.openGame('bluff'); } }),
         el('button', { type: 'button', class: 'btn', text: 'Домино', onclick: function () { A.openGame('domino'); } }),
-        A.boardOn && A.boardOn('shpion') ? el('button', { type: 'button', class: 'btn', text: 'Шпион', onclick: function () { A.openGame('shpion'); } }) : null
+        A.boardOn && A.boardOn('shpion') ? el('button', { type: 'button', class: 'btn', text: 'Шпион', onclick: function () { A.openGame('shpion'); } }) : null,
+        A.boardOn && A.boardOn('mafia') ? el('button', { type: 'button', class: 'btn', text: 'Мафия', onclick: function () { A.openGame('mafia'); } }) : null
       ])
     ]));
 
