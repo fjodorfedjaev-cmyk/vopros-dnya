@@ -766,6 +766,6 @@
     return wrap;
   }
 
-  window.Friends = { view: view, profileButton: profileButton, chooseFirst: chooseFirst, visLine: visLine, invite: invite, inviteSheet: inviteSheet, openJoin: openJoin, openInvite: openInvite, VIS_NAME: VIS_NAME,
+  window.Friends = { view: view, profileButton: profileButton, chooseFirst: chooseFirst, visLine: visLine, visOptions: visOptions, invite: invite, inviteSheet: inviteSheet, openJoin: openJoin, openInvite: openInvite, VIS_NAME: VIS_NAME,
     showFriendsTab: function () { F.tab = 'friends'; try { localStorage.setItem('fr-tab', 'friends'); } catch (e) { /* ничего */ } } };
 })();

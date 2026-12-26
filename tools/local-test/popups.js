@@ -1,7 +1,7 @@
 // Всплывающие окна и меню (25.12.2026): закрываются касанием мимо — и так, как это делает iPhone (Safari не присылает click
 // по «пустому» месту: здесь касание — только pointerdown/pointerup), первое нажатие мимо только закрывает (кнопка под пальцем
 // не срабатывает), «Назад» на телефоне закрывает верхнее окно и не уводит со страницы, смена вкладки закрывает меню,
-// нажатия внутри работают. Окно выбора игр, выбор реакции, меню «⋯» у ответа, меню «⋯» в «Друзьях», мини-профиль.
+// нажатия внутри работают. Окно выбора игр, меню ответа (и его «Реакция»), меню «⋯» в «Друзьях», мини-профиль.
 // База: ./full-db.sh md, сайт: DB=md node server.js. Запуск: DB=md node popups.js
 const B = require('./browser');
 const { execFileSync } = require('child_process');
@@ -78,25 +78,27 @@ const stays = async (p) => (await p.locator('.bn-item').count()) > 0 && p.url().
   ok('ещё раз «Назад» — закрывается окно, сайт на месте', !(await p.locator('.fr-sheet').count()) && await stays(p));
   await p.evaluate(() => localStorage.removeItem('mock-rpc'));
 
-  // 3. Ответы: выбор реакции и «⋯» у чужого ответа; мини-профиль
+  // 3. Ответы: меню по нажатию на чужой ответ (и его «Реакция»); мини-профиль
   await p.evaluate((tb) => localStorage.setItem('mock-tables', JSON.stringify(tb)), tables);
-  await p.reload(); await p.waitForSelector('.ans:not(.mine) .react.add', { timeout: 15000 });
+  await p.reload(); await p.waitForSelector('.ans:not(.mine) .ans-body', { timeout: 15000 });
   const fc = p.locator('.ans', { hasText: 'Ответ друга' });
-  await fc.locator('.react.add').click(); await B.sleep(200);
-  const pk = await p.locator('.picker').count() === 1;
+  const tapAns = async () => { const fb = await fc.locator('.ans-body').boundingBox(); await p.touchscreen.tap(fb.x + 10, fb.y + fb.height / 2); await B.sleep(250); };
+  await tapAns();
+  await p.locator('.amenu .menu-item', { hasText: 'Реакция' }).click(); await B.sleep(200);
+  const pk = await p.locator('.amenu .rx-grid').count() === 1;
   await blank(p); await B.sleep(250);
-  ok('выбор реакции закрывается касанием мимо (iPhone)', pk && !(await p.locator('.picker').count()));
-  await fc.locator('.react.add').click(); await B.sleep(200);
+  ok('выбор реакции закрывается касанием мимо (iPhone)', pk && !(await p.locator('.amenu').count()));
+  await tapAns();
   await back(p);
-  ok('выбор реакции закрывается «Назад»', !(await p.locator('.picker').count()) && await stays(p));
-  await fc.locator('.ans-more').click(); await B.sleep(200);
-  const mn = await p.locator('.menu').count() === 1;
+  ok('меню ответа закрывается «Назад»', !(await p.locator('.amenu').count()) && await stays(p));
+  await tapAns();
+  const mn = await p.locator('.amenu').count() === 1;
   await blank(p); await B.sleep(250);
-  ok('меню «⋯» у ответа закрывается касанием мимо (iPhone)', mn && !(await p.locator('.menu').count()));
-  await fc.locator('.ans-more').click(); await B.sleep(200);
-  const rb = await fc.locator('.react.add').boundingBox();
-  await p.touchscreen.tap(rb.x + rb.width / 2, rb.y + rb.height / 2); await B.sleep(300);
-  ok('меню «⋯» открыто — касание по «Реакции» только закрыло меню (выбор реакции не открылся)', !(await p.locator('.menu').count()) && !(await p.locator('.picker').count()));
+  ok('меню ответа закрывается касанием мимо (iPhone)', mn && !(await p.locator('.amenu').count()));
+  await tapAns();
+  const pb = await fc.locator('.person').first().boundingBox();
+  await p.touchscreen.tap(pb.x + 8, pb.y + pb.height / 2); await B.sleep(300);
+  ok('меню открыто — касание по имени только закрыло меню (мини-профиль не открылся)', !(await p.locator('.amenu').count()) && !(await p.locator('.pf').count()));
   await fc.locator('.person').first().click();
   await p.waitForSelector('.pf', { timeout: 5000 }); await B.sleep(200);
   await back(p);

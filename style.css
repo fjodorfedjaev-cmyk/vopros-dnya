@@ -3242,3 +3242,101 @@ button.oc-c:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { button.oc-c { transition: none; } button.oc-c.sel { transform: none; } }
 .oc-ico { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 21px; border-radius: 3px; background: #D9483B;
   border: 1px solid rgba(255, 255, 255, 0.85); color: #fff; font: 700 12px var(--font-mono); vertical-align: middle; }
+
+/* ===== ответы: новый вид (26.12.2026) — реакции справа от текста, два последних комментария, меню по нажатию, «Обсуждение» ===== */
+.ans-main { display: flex; align-items: flex-start; gap: 10px; }
+.ans-main > .ans-body, .ans-main > .qtext { flex: 1 1 auto; min-width: 0; margin: 0; }
+.ans-main > .ans-body:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.card.ans.atap, .day-body .ans.atap { cursor: pointer; }
+.menu-on { background: rgba(255, 255, 255, 0.045); border-radius: 10px; box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.045); }
+/* реакции: эмодзи и счётчик; видимая пилюля 30px, нажимается полоса 40px */
+.rx { flex: none; max-width: 34%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px 4px; padding-top: 1px; }
+.rx[hidden] { display: none; }
+.rxc {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 9px 0 7px;
+  border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.08); color: var(--ink); font-size: 15px; line-height: 1; white-space: nowrap;
+}
+.rxc::after { content: ''; position: absolute; inset: -5px -2px; }
+.rxc .emo { font-size: 15px; line-height: 1; }
+.rxc .n { font: 500 12.5px var(--font-mono); color: var(--muted); }
+.rxc.on { background: rgba(242, 120, 44, 0.2); box-shadow: inset 0 0 0 1px rgba(242, 120, 44, 0.7); }
+.rxc.on .n { color: #FFB98C; }
+.rxc.static { cursor: default; }
+.rxc.static::after { content: none; }
+button.rxc:hover { background: rgba(255, 255, 255, 0.13); }
+button.rxc.on:hover { background: rgba(242, 120, 44, 0.28); }
+.rxc.bump { animation: bump 0.35s ease-out; }
+.rx.small .rxc { min-height: 26px; padding: 0 7px 0 6px; font-size: 13px; }
+.rx.small .rxc .emo { font-size: 13px; }
+.rx.small .rxc .n { font-size: 11.5px; }
+.rx.small .rxc::after { inset: -7px -2px; }
+.rx.small { max-width: none; justify-content: flex-start; margin-top: 4px; }
+/* два последних комментария под ответом */
+.cmt-peek {
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; min-height: 40px; margin: 2px 0 -4px; padding: 6px 0;
+  border: 0; border-top: 1px solid rgba(255, 255, 255, 0.06); background: none; color: var(--muted); font-size: 14px; text-align: left; cursor: pointer;
+}
+.cmt-peek:hover .cp-line { color: var(--ink); }
+.cp-line { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cp-name { color: var(--ink); font-weight: 600; }
+.cp-more { font-size: 13px; color: var(--muted); }
+/* «Твой ответ» в карточке вопроса */
+.my-div { margin: 2px 0; }
+.my-zone { display: flex; flex-direction: column; gap: 6px; margin: -6px; padding: 6px; border-radius: 10px; cursor: pointer; }
+.my-zone:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.my-fill { cursor: pointer; }
+.my-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 22px; }
+.my-lbl { font: 500 11.5px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.my-vis { font-size: 12.5px; color: var(--muted); text-align: right; }
+.fill-top .my-zone .rx { max-width: none; justify-content: flex-start; }
+/* меню у ответа: маленькое, тёмное, со значками */
+.menu-host { position: relative; z-index: 30; }
+.th-sheet.menu-host { z-index: auto; }
+.amenu { position: absolute; left: 0; top: 0; z-index: 40; min-width: 216px; max-width: min(300px, calc(100vw - 16px)); background: #252321; }
+.amenu .menu-item { min-height: 44px; }
+.amenu .mi-ico .ic { width: 19px; height: 19px; }
+.menu-sep { height: 1px; margin: 4px 8px; background: var(--line); }
+.menu-item.report { color: #E0948A; }
+.menu-item.report:hover, .menu-item.report:focus-visible { background: rgba(224, 148, 138, 0.1); }
+.menu-item.vis { align-items: flex-start; }
+.menu-item.vis .mi-ico { padding-top: 2px; color: var(--accent); }
+.mi-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.mi-txt b { font-weight: 600; }
+.mi-txt .muted { font-size: 12.5px; line-height: 1.35; }
+.amenu .menu-q { padding: 6px 6px 2px; }
+.amenu > .row { padding: 4px 6px 6px; gap: 8px; }
+.amenu .msg:empty { display: none; }
+.rx-grid { display: grid; grid-template-columns: repeat(5, 40px); gap: 4px; padding: 2px; }
+.rx-grid .pick { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; font-size: 22px; line-height: 1; }
+.rx-grid .pick:hover, .rx-grid .pick:focus-visible { background: rgba(255, 255, 255, 0.08); }
+.rx-grid .pick[aria-checked="true"] { background: rgba(242, 120, 44, 0.22); box-shadow: inset 0 0 0 1px rgba(242, 120, 44, 0.7); }
+/* подсказка при первом заходе */
+.ans-hint-li { list-style: none; }
+.ans-hint {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 10px 14px; text-align: left;
+  border: 1px dashed rgba(242, 120, 44, 0.55); border-radius: 14px; background: rgba(242, 120, 44, 0.08); color: var(--ink); font-size: 14px; line-height: 1.4;
+}
+.ans-hint .ic { width: 20px; height: 20px; color: var(--accent); }
+/* «Обсуждение» — нижняя панель */
+.th-overlay { align-items: flex-end; }
+.th-sheet { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 8px; max-width: 560px; max-height: calc(100% - 28px); overflow: visible; padding-top: 10px; }
+.th-sheet > .kb-grip { align-self: center; }
+.th-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 4px 2px 6px; }
+.th-orig { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; background: var(--tile); margin-right: 34px; }
+.th-orig .ans-body { max-height: 40vh; overflow-y: auto; }
+.th-title { font: 500 11.5px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 2px 2px 0; outline: none; }
+.th-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.th-list .cmt { position: relative; grid-template-columns: 28px minmax(0, 1fr); }
+.th-list .cmt-who { width: 28px; height: 28px; }
+.th-list .cmt-who .avatar { width: 28px; height: 28px; font-size: 13px; }
+.th-list .cmt-main { padding: 2px 4px; margin: -2px -4px; }
+.th-empty { font-size: 14px; padding: 4px 2px; }
+.th-edit { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); padding: 0 4px; }
+.th-edit[hidden] { display: none; }
+.th-edit .link { min-height: 36px; }
+.th-sheet > .msg:empty { display: none; }
+.th-form { position: relative; display: block; flex: none; }
+.th-form textarea { width: 100%; min-height: 44px; max-height: 120px; padding: 11px 52px 11px 16px; border-radius: 22px; resize: none; line-height: 1.4; display: block; }
+.th-form .send { top: auto; bottom: 5px; transform: none; width: 34px; height: 34px; }
+.th-form .send::after { content: ''; position: absolute; inset: -4px; }
+@media (prefers-reduced-motion: reduce) { .rxc.bump, .th-sheet { animation: none !important; } }

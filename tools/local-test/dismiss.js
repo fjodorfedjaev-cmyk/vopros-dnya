@@ -1,4 +1,4 @@
-// Нажатие мимо временного окошка закрывает его: комментарии под ответом (черновик остаётся), правка ответа
+// Нажатие мимо временного окошка закрывает его: панель «Обсуждение» (черновик остаётся), правка ответа
 // (только если текст не меняли), «Новая дуэль», «Новая комната», предупреждение «Выйти» в «Дураке».
 const B = require('./browser');
 const { execFileSync } = require('child_process');
@@ -22,27 +22,27 @@ const outside = (p) => p.mouse.click(195, 18);   // шапка страницы 
   const ctxPage = await B.phone(browser, me, errors, { tag: 'я' });
   const p = ctxPage;
   await p.evaluate((tb) => localStorage.setItem('mock-tables', JSON.stringify(tb)), tables);
-  await p.reload(); await p.waitForSelector('.ans:not(.mine) .cmt-btn', { timeout: 15000 });
+  await p.reload(); await p.waitForSelector('.ans:not(.mine) .cmt-peek', { timeout: 15000 });
 
-  // 1. комментарии под ответом друга
+  // 1. «Обсуждение» ответа друга (нижняя панель): закрывается нажатием мимо, черновик остаётся
   const friendCard = p.locator('.ans', { hasText: 'Ответ друга' });
-  await friendCard.locator('.cmt-btn').click();
-  await p.waitForSelector('#cmt-2');
-  await p.fill('#cmt-2', 'черновик');
-  await outside(p); await B.sleep(300);
-  ok('комментарии закрылись нажатием мимо', !(await p.locator('#cmt-2').count()));
-  await friendCard.locator('.cmt-btn').click(); await B.sleep(200);
-  ok('черновик комментария сохранился', (await p.inputValue('#cmt-2')).toLowerCase() === 'черновик');
-  await friendCard.locator('.cmt-btn').click(); await B.sleep(200);
-  ok('кнопка комментариев по-прежнему закрывает (не открывает заново)', !(await p.locator('#cmt-2').count()));
+  await friendCard.locator('.cmt-peek').click();
+  await p.waitForSelector('#th-input');
+  await p.fill('#th-input', 'черновик');
+  await p.mouse.click(195, 18); await B.sleep(300);
+  ok('«Обсуждение» закрылось нажатием мимо', !(await p.locator('#th-input').count()));
+  await friendCard.locator('.cmt-peek').click(); await B.sleep(300);
+  ok('черновик комментария сохранился', (await p.inputValue('#th-input')).toLowerCase() === 'черновик');
+  await p.keyboard.press('Escape'); await B.sleep(200);
+  ok('Esc закрывает «Обсуждение»', !(await p.locator('#th-input').count()));
 
   // 2. правка своего ответа
-  await p.locator('.ans.mine .ans-body, .ans.mine [role="button"]').first().click();
+  await p.locator('.ans.mine .my-zone').first().click();
   await p.getByRole('menuitem', { name: 'Изменить' }).click().catch(async () => { await p.getByText('Изменить', { exact: true }).click(); });
   await p.waitForSelector('#answer');
   await outside(p); await B.sleep(300);
   ok('правка без изменений отменилась нажатием мимо', !(await p.locator('#answer').count()));
-  await p.locator('.ans.mine .ans-body, .ans.mine [role="button"]').first().click();
+  await p.locator('.ans.mine .my-zone').first().click();
   await p.getByRole('menuitem', { name: 'Изменить' }).click().catch(async () => { await p.getByText('Изменить', { exact: true }).click(); });
   await p.waitForSelector('#answer');
   await p.fill('#answer', 'Мой новый ответ');

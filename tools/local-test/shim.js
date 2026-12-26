@@ -12,13 +12,44 @@
   // «Свой вопрос» и вопросы дня — в локальную базу только по желанию сценария (localStorage 'local-sug' = '1', база с suggest-stub.sql);
   // иначе, как раньше, — пустые ответы или 'mock-rpc'
   if (localStorage.getItem('local-sug') === '1') LOCAL_RPC = /^(durak_|poker_|bluff_|domino_|shpion_|mafia_|one_card_|board_flags$|cards_|market_|my_points$|member_coins$|member_stats$|member_profile$|is_admin$|suggest_question$|my_suggestions$|admin_suggestions$|admin_review_suggestion$|sug_authors$|ensure_today_|poll_extras_today$)/;
+  // лента ответов: функции дня — в локальную базу вместе с таблицами
+  if (localStorage.getItem('local-feed') === '1') LOCAL_RPC = new RegExp(LOCAL_RPC.source.replace('^(', '^(feed_answers$|who_answered$|set_answer_visibility$|set_default_visibility$|people_brief$|report_content$|my_profile_extra$|'));
   var DEFAULTS = {
     ensure_today_question: [{ q_day: '2026-11-18', q_id: 1, q_category: 'funny', q_text: 'Тестовый вопрос дня?' }],
     ensure_today_fill: [{ q_day: '2026-11-18', q_id: 1, q_category: 'fill', q_text: 'Тест ___ фраза' }],
     ensure_today_poll: [{ q_day: '2026-11-18', q_id: 1, q_category: 'poll', q_text: 'Тест?', q_options: ['а', 'б', 'в', 'г'] }]
   };
+  // Ответы, реакции, комментарии — в локальную базу по-настоящему (с правилами доступа), если сценарий включил 'local-feed' = '1'.
+  var FEED = { answers: true, reactions: true, comments: true, comment_reactions: true };
+  var LOCAL_FEED = localStorage.getItem('local-feed') === '1';
   function query(table) {
-    var st = { eq: [], single: false, maybe: false };
+    var st = { eq: [], single: false, maybe: false, op: 'select', filters: [], order: null, row: null, onConflict: null, embed: false, ret: false };
+    if (LOCAL_FEED && FEED[table]) {
+      var f = {
+        select: function (cols) { if (st.op === 'select') st.embed = /profiles/.test(cols || ''); else st.ret = true; return f; },
+        order: function (c, o) { st.order = [c, !(o && o.ascending === false)]; return f; },
+        limit: function () { return f; },
+        eq: function (c, v) { st.filters.push(['eq', c, v]); return f; },
+        in: function (c, v) { st.filters.push(['in', c, v]); return f; },
+        is: function (c, v) { st.filters.push(['is', c, v]); return f; },
+        insert: function (row) { st.op = 'insert'; st.row = row; return f; },
+        upsert: function (row, o) { st.op = 'upsert'; st.row = row; st.onConflict = o && o.onConflict; return f; },
+        update: function (row) { st.op = 'update'; st.row = row; return f; },
+        delete: function () { st.op = 'delete'; return f; },
+        single: function () { st.single = true; return f; }, maybeSingle: function () { st.maybe = true; return f; },
+        then: function (ok, bad) {
+          return post('/mock/feed', { table: table, op: st.op, filters: st.filters, order: st.order, row: st.row, onConflict: st.onConflict, embed: st.embed })
+            .then(function (r) {
+              if (r.error) return { data: null, error: r.error };
+              var d = r.data;
+              if (st.single || st.maybe) d = d && d.length ? d[0] : null;
+              if (st.op !== 'select' && !st.ret && !st.single) d = null;
+              return { data: d, error: null };
+            }).then(ok, bad);
+        }
+      };
+      return f;
+    }
     var b = {
       select: function () { return b; }, order: function () { return b; }, limit: function () { return b; }, in: function () { return b; },
       gte: function () { return b; }, lte: function () { return b; }, lt: function () { return b; }, gt: function () { return b; }, neq: function () { return b; },

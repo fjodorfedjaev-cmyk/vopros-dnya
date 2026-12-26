@@ -54,11 +54,11 @@ const fl = letter(fname);
   ok('шапка: своя картинка', allPic(await faces(p, '.topbar, header', me), letter(mname)) || allPic(await faces(p, 'body', me), letter(mname)));
   ok('ответ друга: картинка, под ней буква (не 🦊)', allPic(await faces(p, '.ans:not(.mine) .ans-head', F), fl));
   ok('ответ X без картинки: смайлик 🐸 как раньше', (await faces(p, '.ans-head', X)).every(f => !f.img && f.txt === '🐸' && !f.wait));
-  ok('кружки у реакций: у друга картинка, у X — смайлик', allPic(await faces(p, '.astack', F), fl) && (await faces(p, '.astack', X)).every(f => f.txt === '🐸'));
-  await p.locator('.ans.mine .cmt-btn').first().click().catch(() => {}); await B.sleep(700);
+  await p.locator('.ans.mine .cmt-peek').first().click().catch(() => {}); await B.sleep(700);
   ok('комментарий друга: картинка', allPic(await faces(p, '.cmt', F), fl));
   ok('у друга смайлик 🦊 не виден нигде на странице', (await faces(p, 'body', F)).every(f => f.txt !== '🦊'));
   await p.screenshot({ path: __dirname + '/shots/avp_answers.png' });
+  await p.keyboard.press('Escape'); await B.sleep(300);   // закрыть «Обсуждение»
 
   // 2. Мини-профиль: крупно
   await p.locator('.ans:not(.mine) .ans-head .person').first().click();

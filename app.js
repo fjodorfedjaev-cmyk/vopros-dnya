@@ -128,8 +128,7 @@
     stats: [],               // серии и счётчики по участникам
     coins: {},               // монеты каждого участника: user_id → баланс
     group: null,             // общая статистика компании
-    openComments: {},        // у каких ответов раскрыты комментарии
-    commentDrafts: {},       // недописанные комментарии
+    commentDrafts: {},       // недописанные комментарии (панель «Обсуждение»)
     channel: null,           // подписка на мгновенные обновления
     pending: false,
     stale: false,
@@ -502,7 +501,7 @@
   // Блок занят: человек пишет текст в нём или в нём открыто окно реакций. Пустое поле с курсором не считается.
   function busy(node) {
     var typing = typingIn(node) && document.activeElement.value !== '';
-    return typing || !!(openPicker && node && node.querySelector('.picker, .menu'));
+    return typing || !!(openPicker && node && node.querySelector('.picker, .menu')) || !!(AM && node && node.contains(AM.node));
   }
 
   // Перерисовать блок и вернуть курсор в то же поле, если он там был.
@@ -557,7 +556,7 @@
   // Двойной тап (или двойной клик мышью) по карточке. Кнопки, поля и комментарии не считаются.
   function onDoubleTap(node, fn) {
     var last = 0, lx = 0, ly = 0, fired = 0;
-    function ignore(t) { return t && t.closest && t.closest('button, a, input, textarea, form, .picker, .comments, .act-row'); }
+    function ignore(t) { return t && t.closest && t.closest('button, a, input, textarea, form, .picker, .menu, .rx, .cmt-peek'); }
     function fire() {
       var now = Date.now();
       if (now - fired < 450) return;
@@ -812,133 +811,178 @@
     S.gamePick = null;
   }
 
-  // Реакции под чужим ответом или комментарием: уже поставленные реакции и кнопка 🙂+ с окном выбора.
-  // list — общий массив реакций, он меняется на месте. Один человек — одна реакция.
-  function reactionBar(targetId, list, kind) {
-    var field = kind === 'comment' ? 'comment_id' : 'answer_id';
-    var table = kind === 'comment' ? 'comment_reactions' : 'reactions';
-    var box = el('div', { class: 'reacts' + (kind === 'comment' ? ' small' : ''), role: 'group', 'aria-label': 'Реакции' });
-    var open = false, full = false;
-    function myCode() {
-      for (var i = 0; i < list.length; i++) if (list[i][field] === targetId && list[i].user_id === S.userId) return list[i].emoji;
-      return null;
+  /* ---------- ответы: реакции, меню, обсуждение (новый вид с 26.12.2026) ----------
+     Карточка ответа: текст и справа реакции «эмодзи + сколько»; под текстом — до двух последних комментариев.
+     Нажатие на ответ открывает маленькое тёмное меню рядом с ним; «Ответить» и превью комментариев —
+     нижнюю панель «Обсуждение» со всеми комментариями и полем ввода. Кнопок «⋯», «💬» и «🙂+» на карточке нет. */
+
+  function myReaction(t) {
+    var list = t.list();
+    for (var i = 0; i < list.length; i++) if (list[i][t.field] === t.id && list[i].user_id === S.userId) return list[i].emoji;
+    return null;
+  }
+  // Цель реакции: ответ (reactions) или комментарий (comment_reactions). list() — общий массив, он меняется на месте.
+  function rxTarget(id, list, kind) {
+    return { id: id, list: list, field: kind === 'comment' ? 'comment_id' : 'answer_id', table: kind === 'comment' ? 'comment_reactions' : 'reactions', redraw: function () {} };
+  }
+  // Поставить, сменить или убрать свою реакцию (одна на человека). Сначала на экране, потом в базе; не вышло — как было.
+  async function setReaction(t, code) {
+    var list = t.list();
+    var before = list.filter(function (r) { return r[t.field] === t.id && r.user_id === S.userId; });
+    function dropMine() { for (var i = list.length - 1; i >= 0; i--) if (list[i][t.field] === t.id && list[i].user_id === S.userId) list.splice(i, 1); }
+    dropMine();
+    var row = { user_id: S.userId, emoji: code };
+    row[t.field] = t.id;
+    if (code) list.push(row);
+    t.redraw(code);
+    if (code) { try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* не поддерживается */ } }
+    try {
+      var r = code
+        ? await sb.from(t.table).upsert(row, { onConflict: t.field + ',user_id' })
+        : await sb.from(t.table).delete().eq(t.field, t.id).eq('user_id', S.userId);
+      if (r.error) throw r.error;
+    } catch (e) {
+      dropMine();
+      before.forEach(function (x) { list.push(x); });
+      t.redraw(null);
+      toast('Не получилось поставить реакцию');
     }
-    function draw() {
-      var g = groupReactions(targetId, list, field);
-      var my = myCode();
+  }
+  // Реакции справа от текста: эмодзи и счётчик. На чужом — нажал на счётчик: поставил такую же (или убрал свою).
+  // own — своё: только показываем (на своё реакцию ставить нельзя — так решает база).
+  function rxChips(t, own) {
+    var box = el('div', { class: 'rx' + (t.field === 'comment_id' ? ' small' : ''), role: 'group', 'aria-label': 'Реакции' });
+    function draw(bumpCode) {
+      var g = groupReactions(t.id, t.list(), t.field), my = myReaction(t);
       box.replaceChildren();
       REACTIONS.forEach(function (rc) {
-        var users = g[rc[0]] || [];
-        if (!users.length) return;
-        var mine = my === rc[0];
+        var users = g[rc[0]];
+        if (!users || !users.length) return;
         var names = users.map(memberName).join(', ');
+        var kids = [el('span', { class: 'emo', 'aria-hidden': 'true', text: rc[1] }), el('span', { class: 'n', 'aria-hidden': 'true', text: String(users.length) })];
+        if (own) {
+          box.appendChild(el('span', { class: 'rxc static', title: names, role: 'img', 'aria-label': rc[2] + ': ' + users.length + ' (' + names + ')' }, kids));
+          return;
+        }
+        var mine = my === rc[0];
         box.appendChild(el('button', {
-          type: 'button', class: 'react', 'data-code': rc[0], 'aria-pressed': String(mine), title: names,
-          'aria-label': rc[2] + ': ' + users.length + ', ' + names + (mine ? '. Нажми, чтобы убрать' : ''),
-          onclick: function (ev) { ev.stopPropagation(); closePicker(); set(mine ? null : rc[0]); }
-        }, [el('span', { class: 'emo', 'aria-hidden': 'true', text: rc[1] }), avatarStack(users)]));
+          type: 'button', class: 'rxc' + (mine ? ' on' : '') + (bumpCode === rc[0] && !reduceMotion ? ' bump' : ''), 'data-code': rc[0], 'aria-pressed': String(mine), title: names,
+          'aria-label': rc[2] + ': ' + users.length + ' (' + names + ')' + (mine ? '. Нажми, чтобы убрать свою' : '. Нажми, чтобы поставить такую же'),
+          onclick: function (ev) { ev.stopPropagation(); closeAMenu(); setReaction(t, mine ? null : rc[0]); }
+        }, kids));
       });
-      var label = my ? 'Сменить реакцию' : 'Поставить реакцию';
-      box.appendChild(el('button', {
-        type: 'button', class: 'react add', 'aria-haspopup': 'true', 'aria-expanded': String(open), 'aria-label': label, title: label,
-        onclick: function (ev) { ev.stopPropagation(); if (open) closePicker(); else openIt(); }
-      }, [icon('react')]));
-      if (open) {
-        // Сначала 6 реакций, которые в компании ставят чаще всего; остальные — по кнопке «ещё».
-        var shown = full ? REACTIONS : quickReactions();
-        var picks = shown.map(function (rc) {
-          return el('button', {
-            type: 'button', class: 'pick', 'aria-pressed': String(my === rc[0]), 'aria-label': rc[2], title: rc[2],
-            onclick: function (ev) { ev.stopPropagation(); closePicker(); set(my === rc[0] ? null : rc[0]); }
-          }, [rc[1]]);
-        });
-        if (!full) {
-          picks.push(el('button', {
-            type: 'button', class: 'pick more', 'aria-label': 'Все реакции', title: 'Все реакции', text: '•••',
-            onclick: function (ev) { ev.stopPropagation(); full = true; draw(); var f = box.querySelector('.pick'); if (f) f.focus(); }
-          }));
-        }
-        var pop = el('div', { class: 'picker' + (full ? ' full' : ''), role: 'group', 'aria-label': 'Выбери реакцию' }, picks);
-        box.appendChild(pop);
-        // Если внизу не хватает места (там нижняя панель), открываем окно вверх.
-        var nav = document.querySelector('.bottom-nav');
-        var navH = nav ? nav.getBoundingClientRect().height : 0;
-        var limit = window.innerHeight - navH - 8;
-        if (pop.getBoundingClientRect().bottom > limit) pop.classList.add('up');
-      }
+      box.hidden = !box.firstChild;
     }
-    function openIt() {
-      closePicker();
-      open = true; full = false;
-      openPicker = function () { open = false; full = false; draw(); flushStale(); };
-      draw();
-      var f = box.querySelector('.pick'); if (f) f.focus();
-    }
-    async function set(code) {
-      var before = list.filter(function (r) { return r[field] === targetId && r.user_id === S.userId; });
-      function dropMine() {
-        for (var i = list.length - 1; i >= 0; i--) {
-          if (list[i][field] === targetId && list[i].user_id === S.userId) list.splice(i, 1);
-        }
-      }
-      dropMine();
-      var row = { user_id: S.userId, emoji: code };
-      row[field] = targetId;
-      if (code) list.push(row);
-      draw();
-      if (code) animate(code);
-      try {
-        var r = code
-          ? await sb.from(table).upsert(row, { onConflict: field + ',user_id' })
-          : await sb.from(table).delete().eq(field, targetId).eq('user_id', S.userId);
-        if (r.error) throw r.error;
-      } catch (e) {
-        dropMine();
-        before.forEach(function (x) { list.push(x); });
-        draw();
-      }
-    }
-    // Эмодзи «вылетает» из пилюли, счётчик подпрыгивает, на Android — короткая вибрация.
-    function animate(code) {
-      try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* не поддерживается */ }
-      if (reduceMotion) return;
-      var b = box.querySelector('.react[data-code="' + code + '"]');
-      var info = REACTIONS.filter(function (rc) { return rc[0] === code; })[0];
-      if (!b || !info) return;
-      b.classList.add('bump');
-    }
-    // Быстрая реакция (двойной тап): ставит её, если сейчас стоит другая или никакой.
-    box.quick = function (code) { if (myCode() !== code) set(code); else animate(code); };
+    t.redraw = function (c) { draw(c); };
+    box.quick = function (code) { if (myReaction(t) !== code) setReaction(t, code); };
     draw();
     return box;
   }
-
-  // Шесть реакций для короткого ряда: самые частые в компании, затем популярные по умолчанию.
-  function quickReactions() {
-    var counts = {};
-    S.reactions.concat(S.commentReactions).forEach(function (r) { counts[r.emoji] = (counts[r.emoji] || 0) + 1; });
-    var order = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })
-      .concat(['heart', 'laugh', 'fire', 'skull', 'cry', 'wow']);
-    var out = [];
-    order.forEach(function (code) {
-      if (out.length >= 6 || out.some(function (rc) { return rc[0] === code; })) return;
-      var rc = REACTIONS.filter(function (x) { return x[0] === code; })[0];
-      if (rc) out.push(rc);
-    });
-    return out;
+  // Все реакции сеткой — пункт «Реакция» в меню. Своя подсвечена, нажал на неё ещё раз — убрал.
+  function rxGrid(t) {
+    var my = myReaction(t);
+    return el('div', { class: 'rx-grid', role: 'group', 'aria-label': 'Выбери реакцию' }, REACTIONS.map(function (rc) {
+      var on = my === rc[0];
+      return el('button', {
+        type: 'button', role: 'menuitemradio', class: 'pick', 'aria-checked': String(on), title: rc[2], text: rc[1],
+        'aria-label': rc[2] + (on ? ' — твоя реакция, нажми, чтобы убрать' : ''),
+        onclick: function (ev) { ev.stopPropagation(); closeAMenu(); setReaction(t, on ? null : rc[0]); }
+      });
+    }));
   }
 
-  // Реакции на мой комментарий: просто показываем, кнопок нет.
-  function reactionSummary(targetId, list, field) {
-    var g = groupReactions(targetId, list, field);
-    var parts = REACTIONS.filter(function (rc) { return g[rc[0]] && g[rc[0]].length; });
-    if (!parts.length) return null;
-    return el('div', { class: 'reacts small' }, parts.map(function (rc) {
-      var names = g[rc[0]].map(memberName).join(', ');
-      return el('span', { class: 'react static', title: names, 'aria-label': rc[2] + ': ' + names }, [
-        el('span', { class: 'emo', 'aria-hidden': 'true', text: rc[1] }), avatarStack(g[rc[0]])
-      ]);
-    }));
+  // Маленькое тёмное меню со значками рядом с сообщением: под ним, а если внизу нет места — над ним; не вылезает
+  // за края экрана и за нижнее меню. Закрывается нажатием мимо (popRegister), Esc, «Назад», сменой вкладки.
+  // host — блок, внутри которого меню лежит (position: relative), anchor — само сообщение.
+  // fill(m) рисует пункты: m.set([...]) — заменить пункты (подменю), m.close() — закрыть.
+  var AM = null;
+  function closeAMenu() { if (AM) AM.close(); }
+  function openAMenu(host, anchor, label, fill, opts) {
+    opts = opts || {};
+    closePicker(); closeAMenu();
+    var menu = el('div', { class: 'menu amenu', role: 'menu', 'aria-label': label });
+    var st = { node: menu, close: close };
+    var unreg = null;
+    function items() { return Array.prototype.slice.call(menu.querySelectorAll('button')); }
+    function onKey(ev) {
+      if (AM !== st) return;
+      if (ev.key === 'Escape') { ev.stopPropagation(); ev.preventDefault(); close(true); return; }
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp' || ev.key === 'Home' || ev.key === 'End') {
+        var list = items(), i = list.indexOf(document.activeElement);
+        if (!list.length) return;
+        ev.preventDefault();
+        var n = ev.key === 'Home' ? 0 : ev.key === 'End' ? list.length - 1 : ev.key === 'ArrowDown' ? (i + 1) % list.length : (i <= 0 ? list.length - 1 : i - 1);
+        list[n].focus();
+      }
+    }
+    function close(back) {
+      if (AM !== st) return;
+      AM = null;
+      if (unreg) unreg();
+      document.removeEventListener('keydown', onKey, true);
+      var had = menu.contains(document.activeElement);
+      menu.remove();
+      anchor.classList.remove('menu-on');
+      host.classList.remove('menu-host');
+      if ((back || had) && opts.returnFocus && opts.returnFocus.isConnected) { try { opts.returnFocus.focus({ preventScroll: true }); } catch (e) { /* ничего */ } }
+      flushStale();
+    }
+    function place() {
+      menu.style.left = '0px'; menu.style.top = '0px';
+      var hr = host.getBoundingClientRect(), ar = anchor.getBoundingClientRect();
+      var mw = menu.offsetWidth, mh = menu.offsetHeight;
+      var vw = document.documentElement.clientWidth || window.innerWidth;
+      var vv = window.visualViewport, vh = vv ? vv.height + vv.offsetTop : window.innerHeight;
+      var nav = document.querySelector('.bottom-nav'), bottom = vh - 8;
+      if (nav && !host.closest('.kc-overlay')) { var nr = nav.getBoundingClientRect(); if (nr.height && nr.top > 0) bottom = Math.min(bottom, nr.top - 8); }
+      var below = ar.bottom + 6, above = ar.top - 6 - mh, y;
+      if (below + mh <= bottom) y = below;
+      else if (above >= 8) y = above;
+      else y = Math.max(8, Math.min(bottom - mh, (opts.y || ar.top) - mh / 2));
+      var x = opts.x != null ? opts.x - 28 : ar.left;
+      x = Math.max(8, Math.min(x, vw - 8 - mw));
+      menu.style.left = Math.round(x - hr.left) + 'px';
+      menu.style.top = Math.round(y - hr.top) + 'px';
+    }
+    var api = {
+      set: function (kids) {
+        menu.replaceChildren.apply(menu, kids.filter(Boolean));
+        place();
+        var f = menu.querySelector('[aria-checked="true"]') || menu.querySelector('button');
+        if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
+      },
+      close: function () { close(false); }
+    };
+    if (S.ansHint) hideAnsHint(true);   // меню открыли — подсказка больше не нужна (до расчёта места: лента сдвинется)
+    AM = st;
+    host.appendChild(menu);
+    host.classList.add('menu-host');
+    anchor.classList.add('menu-on');
+    unreg = popRegister(menu, function () { close(false); });
+    document.addEventListener('keydown', onKey, true);
+    menu.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !menu.contains(ev.relatedTarget)) close(false); });
+    fill(api);
+  }
+  // Пункты, общие для меню: тонкая черта, строка-подпись.
+  function menuSep() { return el('div', { class: 'menu-sep', role: 'separator' }); }
+  function menuMeta(text) { return el('p', { class: 'menu-meta', text: text }); }
+  function selecting() { var s = window.getSelection ? String(window.getSelection()) : ''; return !!s; }
+
+  // Подсказка при первом заходе (один раз на аккаунт, помнит телефон): закрывается нажатием или первым открытым меню.
+  function ansHintKey() { return 'ans-hint:' + (S.userId || ''); }
+  function hideAnsHint(remember) {
+    S.ansHint = false;
+    if (remember) { try { localStorage.setItem(ansHintKey(), '1'); } catch (e) { /* без хранилища — до перезагрузки */ } }
+    var h = document.querySelector('.ans-hint');
+    if (h) h.remove();
+  }
+  function ansHint() {
+    if (S.ansHint === false) return null;
+    try { if (localStorage.getItem(ansHintKey())) { S.ansHint = false; return null; } } catch (e) { /* покажем */ }
+    S.ansHint = true;
+    return el('li', { class: 'ans-hint-li' }, [el('button', {
+      type: 'button', class: 'ans-hint', onclick: function (ev) { ev.stopPropagation(); hideAnsHint(true); }
+    }, [ico('info'), el('span', { text: 'Нажми на ответ, чтобы ответить, поставить реакцию, скопировать или пожаловаться' }), el('span', { class: 'sr', text: '. Нажми, чтобы закрыть подсказку' })])]);
   }
 
   /* ---------- комментарии ---------- */
@@ -968,189 +1012,236 @@
     } catch (e) { /* без имени — «Кто-то» */ }
   }
 
-  var CMT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 1 3.4 6.3L4 19.5l1.2-3.6A7.4 7.4 0 0 1 4.5 12z"/></svg>';
   var SEND_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg>';
+  function commentsOf(answerId, list) { return list.filter(function (c) { return c.answer_id === answerId; }); }
+  function cmtName(uid) { return uid === S.userId ? 'Ты' : memberOf(uid).name; }
 
-  // Строка под ответом: слева реакции, справа иконка комментариев со счётчиком.
-  function actionsRow(bar, cb) {
-    return el('div', { class: 'act-row' }, [bar || el('span', { class: 'act-spacer' }), cb.toggle]);
+  // Под текстом ответа: два последних комментария (от раннего к позднему) по одной строке и «Ещё N».
+  // Нажал — открывается «Обсуждение». Комментариев нет — блока нет.
+  function cmtPeek(a, ctx) {
+    var items = commentsOf(a.id, ctx.comments());
+    if (!items.length) return null;
+    var last = items.slice(-2), more = items.length - last.length;
+    return el('button', {
+      type: 'button', class: 'cmt-peek', 'aria-label': 'Комментарии: ' + items.length + '. Открыть обсуждение',
+      onclick: function (ev) { ev.stopPropagation(); openThread(a, ctx, false); }
+    }, [more > 0 ? el('span', { class: 'cp-more', text: 'Ещё ' + more }) : null].concat(last.map(function (c) {
+      return el('span', { class: 'cp-line' }, [el('b', { class: 'cp-name', text: cmtName(c.user_id) }), ' ', el('span', { text: c.body })]);
+    })));
   }
 
-  // Комментарии под ответом. list — общий массив комментариев, он меняется на месте.
-  // Возвращает блок комментариев; кнопка-иконка для строки действий лежит в wrap.toggle.
-  // ownAnswer — это мой ответ: новый комментарий начать нельзя, можно только ответить на чужой.
-  function commentBlock(answerId, list, creacts, ownAnswer) {
-    var wrap = el('div', { class: 'comments' });
-    S.cmtReply = S.cmtReply || {};
-    var toggle = el('button', { type: 'button', class: 'cmt-btn' });
-    wrap.toggle = toggle;
-    var menuFor = null, confirmFor = null;
-
-    function setOpen(v) {
-      S.openComments[answerId] = v;
-      if (!v) S.cmtReply[answerId] = false;
-      draw();
-      if (v) { var i = wrap.querySelector('input'); if (i) i.focus(); }
+  // «Обсуждение»: нижняя панель с ответом, всеми комментариями и полем ввода (на телефоне поле — над клавиатурой).
+  // ctx — откуда ответ: { kind, prompt, reactions(), comments(), creacts(), changed() }.
+  function openThread(a, ctx, focusInput) {
+    closeAMenu(); closePicker();
+    if (S.thread) S.thread.close();
+    var p = profileOf(a), aname = p.display_name || memberOf(a.user_id).name || 'Без имени';
+    var ownAnswer = a.user_id === S.userId;
+    var ov = el('div', { class: 'kc-overlay kc-bottom th-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Обсуждение ответа' });
+    var sheet = el('div', { class: 'kb-sheet th-sheet' });
+    var list = el('ul', { class: 'th-list', 'aria-label': 'Комментарии' });
+    var scroller = el('div', { class: 'th-scroll' });
+    var editing = null;   // комментарий, который сейчас правят
+    var input = el('textarea', { id: 'th-input', rows: 1, maxlength: 500, autocomplete: 'off', autocapitalize: 'off', 'data-cap': '1', 'aria-label': 'Комментарий', placeholder: 'Написать комментарий…', enterkeyhint: 'send' });
+    input.value = S.commentDrafts[a.id] || '';
+    var btn = el('button', { type: 'submit', class: 'send', 'aria-label': 'Отправить', title: 'Отправить' });
+    btn.innerHTML = SEND_ICON;
+    var editBar = el('div', { class: 'th-edit', hidden: true });
+    var msg = el('p', { class: 'msg', role: 'status' });
+    var back = document.activeElement;
+    function sync() {
+      if (!editing) S.commentDrafts[a.id] = input.value;
+      btn.disabled = !input.value.trim();
+      input.style.height = 'auto';
+      input.style.height = Math.min(input.scrollHeight, 120) + 'px';
     }
-    toggle.addEventListener('click', function (ev) { ev.stopPropagation(); setOpen(!S.openComments[answerId]); });
-    toggle.setAttribute('data-dismiss-trigger', 'cmt:' + answerId);
-    dismissible('cmt:' + answerId, function () { if (S.openComments[answerId]) setOpen(false); }, { pass: true });   // черновик остаётся в S.commentDrafts
+    input.addEventListener('input', sync);
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true })); }
+    });
+    // заметно прокрутил список — меню комментария закрывается (мелкий сдвиг при открытии не считается)
+    var sc0 = 0;
+    scroller.addEventListener('scroll', function () {
+      if (!(AM && sheet.contains(AM.node))) { sc0 = scroller.scrollTop; return; }
+      if (Math.abs(scroller.scrollTop - sc0) > 40) closeAMenu();
+    }, { passive: true });
 
-    function closeMenu() { menuFor = null; confirmFor = null; draw(); flushStale(); }
-    function openMenu(id) {
-      closePicker();
-      menuFor = id; confirmFor = null;
-      openPicker = closeMenu;
-      draw();
-      var f = wrap.querySelector('.menu button'); if (f) f.focus();
-    }
-
-    function draw() {
-      var items = list.filter(function (c) { return c.answer_id === answerId; });
-      var open = !!S.openComments[answerId];
-      toggle.innerHTML = CMT_ICON;
-      if (items.length) toggle.appendChild(el('span', { class: 'cmt-n', text: String(items.length) }));
-      toggle.setAttribute('aria-expanded', String(open));
-      toggle.setAttribute('aria-label', items.length ? 'Комментарии: ' + items.length : 'Написать комментарий');
-      toggle.setAttribute('title', open ? 'Свернуть комментарии' : (items.length ? 'Комментарии' : 'Написать комментарий'));
-      // На своём ответе без комментариев делать нечего — иконку прячем.
-      toggle.hidden = !!ownAnswer && !items.length;
-      if (open) wrap.setAttribute('data-dismiss', 'cmt:' + answerId); else wrap.removeAttribute('data-dismiss');
-      wrap.replaceChildren();
-      if (!open) {
-        // Превью последнего комментария одной строкой.
-        var last = items[items.length - 1];
-        if (last) {
-          var lm = memberOf(last.user_id);
-          wrap.appendChild(el('button', { type: 'button', class: 'cmt-preview', onclick: function (ev) { ev.stopPropagation(); setOpen(true); } }, [
-            el('span', { class: 'cmt-pname', text: (last.user_id === S.userId ? 'Ты' : lm.name) + ': ' }),
-            el('span', { text: last.body })
-          ]));
-        }
-        return;
-      }
-      if (items.length) {
-        wrap.appendChild(el('ul', { class: 'cmt-list' }, items.map(function (c) {
-          var m = memberOf(c.user_id);
-          var mine = c.user_id === S.userId;
-          var main = el('div', { class: 'cmt-main', tabindex: '0', role: 'button', 'aria-haspopup': 'menu', title: 'Нажми, чтобы открыть действия' }, [
-            el('div', { class: 'cmt-head' }, [
-              el('span', { class: 'cmt-name', text: mine ? 'Ты' : m.name }),
-              el('span', { class: 'cmt-time', text: timeLabel(c.created_at) })
-            ]),
-            el('p', { class: 'cmt-body', text: c.body })
-          ]);
-          function tap(ev) {
-            if (ev.target.closest('.reacts, .menu, button')) return;
-            if (window.getSelection && String(window.getSelection())) return;
-            ev.stopPropagation();
-            if (menuFor === c.id) closePicker(); else openMenu(c.id);
-          }
-          main.addEventListener('click', tap);
-          main.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); tap(ev); } });
-          var anchor = el('div', { class: 'menu-anchor' });
-          if (menuFor === c.id) anchor.appendChild(commentMenu(c, m, mine));
-          return el('li', { class: 'cmt' }, [
-            person(c.user_id, [avatar(m.name, m.color, true, m.avatar)], { cls: 'cmt-who', label: 'Профиль: ' + (m.name || 'без имени') }),
-            el('div', { class: 'cmt-col' }, [
-              main,
-              anchor,
-              mine ? reactionSummary(c.id, creacts, 'comment_id') : reactionBar(c.id, creacts, 'comment')
-            ])
-          ]);
-        })));
-      }
-      if (ownAnswer && !S.cmtReply[answerId]) return;
-      var input = el('input', { type: 'text', id: 'cmt-' + answerId, maxlength: 500, autocomplete: 'off', autocapitalize: 'off', 'data-cap': '1', 'aria-label': 'Комментарий', placeholder: 'Написать комментарий…', enterkeyhint: 'send' });
-      input.value = S.commentDrafts[answerId] || '';
-      var msg = el('p', { class: 'msg', role: 'status' });
-      var btn = el('button', { type: 'submit', class: 'send', 'aria-label': 'Отправить', title: 'Отправить' });
-      btn.innerHTML = SEND_ICON;
-      function sync() { S.commentDrafts[answerId] = input.value; btn.disabled = !input.value.trim(); }
-      input.addEventListener('input', sync);
-      sync();
-      wrap.appendChild(el('form', {
-        class: 'cmt-form',
-        onsubmit: async function (ev) {
-          ev.preventDefault();
-          var t = input.value.trim();
-          if (!t) return;
-          btn.disabled = true;
-          try {
-            var r = await sb.from('comments').insert({ answer_id: answerId, user_id: S.userId, body: t }).select('id, answer_id, user_id, body, created_at').single();
-            if (r.error) throw r.error;
-            if (!list.some(function (c) { return c.id === r.data.id; })) list.push(r.data);
-            S.commentDrafts[answerId] = '';
-            // Отправил — комментарии сворачиваются, под ответом остаётся превью.
-            if (document.activeElement) document.activeElement.blur();
-            setOpen(false);
-          } catch (e) {
-            btn.disabled = false;
-            showError(msg, e);
-          }
-        }
-      }, [input, btn]));
-      wrap.appendChild(msg);
-    }
-
-    function commentMenu(c, m, mine) {
-      if (confirmFor === c.id) {
-        return el('div', { class: 'menu confirm', role: 'alertdialog', 'aria-label': 'Удалить комментарий?' }, [
-          el('p', { class: 'menu-q', text: 'Удалить комментарий?' }),
-          el('div', { class: 'row' }, [
-            el('button', { type: 'button', class: 'btn danger', text: 'Удалить', onclick: function (ev) { ev.stopPropagation(); closePicker(); remove(c); } }),
-            el('button', { type: 'button', class: 'btn', text: 'Отмена', onclick: function (ev) { ev.stopPropagation(); closePicker(); } })
-          ])
-        ]);
-      }
-      var items = [
-        menuItem('copy', 'Скопировать', async function () { closePicker(); toast((await copyText(c.body)) ? 'Скопировано' : 'Не получилось скопировать'); })
-      ];
-      if (mine) {
-        items.push(menuItem('trash', 'Удалить', function () { confirmFor = c.id; draw(); var f = wrap.querySelector('.menu button'); if (f) f.focus(); }, 'danger'));
+    function setEdit(c) {
+      editing = c;
+      if (c) {
+        editBar.hidden = false;
+        editBar.replaceChildren(el('span', { text: 'Изменение комментария' }), el('button', { type: 'button', class: 'link quiet', text: 'Отмена', onclick: function (ev) { ev.stopPropagation(); setEdit(null); input.focus(); } }));
+        input.value = c.body;
       } else {
-        items.push(menuItem('flag', 'Пожаловаться', function () {
-          closePicker();
-          if (window.Moderation) window.Moderation.report('comment', c.id, m.name);
-        }));
-        items.push(menuItem('reply', 'Ответить', function () {
-          var tag = '@' + m.name + ' ';
-          var cur = S.commentDrafts[answerId] || '';
-          if (cur.indexOf(tag) !== 0) S.commentDrafts[answerId] = tag + cur.replace(/^@\S+\s/, '');
-          S.cmtReply[answerId] = true;
-          closePicker(); // перерисует блок уже с полем ввода
-          var i = wrap.querySelector('input');
-          if (!i) return;
-          i.focus();
-          i.setSelectionRange(i.value.length, i.value.length);
-        }));
+        editBar.hidden = true;
+        input.value = S.commentDrafts[a.id] || '';
       }
-      return el('div', { class: 'menu', role: 'menu', 'aria-label': 'Действия с комментарием' }, [
-        el('p', { class: 'menu-meta', text: (mine ? 'Твой комментарий' : m.name) + ' · ' + timeLabel(c.created_at) })
-      ].concat(items));
+      sync();
     }
 
+    function drawOrig() {
+      var rxT = rxTarget(a.id, ctx.reactions, 'answer');
+      return el('div', { class: 'th-orig' }, [
+        el('div', { class: 'ans-head' }, [
+          person(a.user_id, [avatar(aname, p.color, true, p.avatar), el('span', { class: 'ans-name', text: ownAnswer ? 'Твой ответ' : aname })], { cls: 'ans-who', label: 'Профиль: ' + aname, guard: function () { close(); } }),
+          el('span', { class: 'ans-time', text: timeLabel(a.created_at) })
+        ]),
+        el('div', { class: 'ans-main' }, [answerBody(a.body, ctx.kind, ctx.prompt), rxChips(rxT, ownAnswer)])
+      ]);
+    }
+    function drawList() {
+      var items = commentsOf(a.id, ctx.comments());
+      list.replaceChildren.apply(list, items.length ? items.map(cmtItem) : [el('li', { class: 'th-empty muted', text: 'Комментариев пока нет — напиши первый.' })]);
+      if (editing && !items.some(function (c) { return c.id === editing.id; })) setEdit(null);
+    }
+    function cmtItem(c) {
+      var m = memberOf(c.user_id), mine = c.user_id === S.userId;
+      var t = rxTarget(c.id, ctx.creacts, 'comment');
+      var main = el('div', { class: 'cmt-main', tabindex: '0', role: 'button', 'aria-haspopup': 'menu', 'aria-label': 'Комментарий: ' + (mine ? 'твой' : m.name) + '. Открыть действия' }, [
+        el('div', { class: 'cmt-head' }, [
+          el('span', { class: 'cmt-name', text: mine ? 'Ты' : m.name }),
+          el('span', { class: 'cmt-time', text: timeLabel(c.created_at) + (c.edited_at ? ' · изменён' : '') })
+        ]),
+        el('p', { class: 'cmt-body', text: c.body }),
+        mine && c.hidden_at ? el('p', { class: 'hidden-note', text: 'Скрыт: его видят только ты и модератор.' }) : null
+      ]);
+      var li = el('li', { class: 'cmt' }, [
+        person(c.user_id, [avatar(m.name, m.color, true, m.avatar)], { cls: 'cmt-who', label: 'Профиль: ' + (m.name || 'без имени'), guard: function () { close(); } }),
+        el('div', { class: 'cmt-col' }, [main, rxChips(t, mine)])
+      ]);
+      function open(ev) {
+        if (selecting()) return;
+        ev.stopPropagation();
+        openAMenu(sheet, li, mine ? 'Действия с твоим комментарием' : 'Действия с комментарием: ' + m.name, function (mn) {
+          function first() {
+            var items = mine ? [
+              menuItem('copy', 'Скопировать', async function () { mn.close(); toast((await copyText(c.body)) ? 'Скопировано' : 'Не получилось скопировать'); }),
+              c.hidden_at ? null : menuItem('edit', 'Изменить', function () { mn.close(); setEdit(c); input.focus(); input.setSelectionRange(input.value.length, input.value.length); }),
+              menuSep(),
+              menuItem('trash', 'Удалить', function () { mn.set(confirm()); }, 'danger')
+            ] : [
+              menuItem('reply', 'Ответить', function () {
+                mn.close();
+                if (editing) setEdit(null);
+                var tag = '@' + m.name + ' ', cur = input.value;
+                input.value = cur.indexOf(tag) === 0 ? cur : tag + cur.replace(/^@\S+\s/, '');
+                sync(); input.focus(); input.setSelectionRange(input.value.length, input.value.length);
+              }),
+              menuItem('smile', 'Реакция', function () { mn.set([rxGrid(t)]); }),
+              menuItem('copy', 'Скопировать', async function () { mn.close(); toast((await copyText(c.body)) ? 'Скопировано' : 'Не получилось скопировать'); }),
+              menuSep(),
+              menuItem('flag', 'Пожаловаться', function () { mn.close(); if (window.Moderation) window.Moderation.report('comment', c.id, m.name); }, 'report')
+            ];
+            mn.set(items);
+          }
+          function confirm() {
+            return [el('p', { class: 'menu-q', text: 'Удалить комментарий?' }), el('div', { class: 'row' }, [
+              el('button', { type: 'button', class: 'btn danger', text: 'Удалить', onclick: function (e2) { e2.stopPropagation(); mn.close(); remove(c); } }),
+              el('button', { type: 'button', class: 'btn', text: 'Отмена', onclick: function (e2) { e2.stopPropagation(); mn.close(); } })
+            ])];
+          }
+          first();
+        }, { returnFocus: main, x: ev.clientX || null, y: ev.clientY || null });
+      }
+      li.addEventListener('click', function (ev) {
+        if (ev.target.closest('button, a, .menu, .rx')) return;
+        open(ev);
+      });
+      main.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(ev); } });
+      return li;
+    }
     async function remove(c) {
-      var idx = list.indexOf(c);
-      if (idx >= 0) list.splice(idx, 1);
-      draw();
+      var arr = ctx.comments(), idx = arr.indexOf(c);
+      if (idx >= 0) arr.splice(idx, 1);
+      drawList(); ctx.changed();
       try {
         var r = await sb.from('comments').delete().eq('id', c.id);
         if (r.error) throw r.error;
         toast('Комментарий удалён');
       } catch (e) {
-        list.push(c);
-        list.sort(function (x, y) { return String(x.created_at).localeCompare(String(y.created_at)); });
-        draw();
+        arr = ctx.comments();
+        if (arr.indexOf(c) < 0) { arr.push(c); arr.sort(function (x, y) { return String(x.created_at).localeCompare(String(y.created_at)); }); }
+        drawList(); ctx.changed();
+        toast('Не получилось удалить');
       }
     }
-    draw();
-    return wrap;
-  }
+    var form = el('form', {
+      class: 'th-form',
+      onsubmit: async function (ev) {
+        ev.preventDefault();
+        var text = input.value.trim();
+        if (!text || btn.disabled) return;
+        btn.disabled = true;
+        showMsg(msg, '', '');
+        try {
+          var cols = 'id, answer_id, user_id, body, created_at, edited_at, hidden_at';
+          if (editing) {
+            var c = editing;
+            if (text === c.body) { setEdit(null); return; }
+            var u = await sb.from('comments').update({ body: text }).eq('id', c.id).select(cols).single();
+            if (u.error) throw u.error;
+            Object.assign(c, u.data);
+            var arr = ctx.comments();
+            arr.forEach(function (x) { if (x.id === c.id) Object.assign(x, u.data); });
+            setEdit(null);
+            toast('Комментарий изменён');
+          } else {
+            var r = await sb.from('comments').insert({ answer_id: a.id, user_id: S.userId, body: text }).select(cols).single();
+            if (r.error) throw r.error;
+            var all = ctx.comments();
+            if (!all.some(function (x) { return x.id === r.data.id; })) all.push(r.data);
+            S.commentDrafts[a.id] = '';
+            input.value = '';
+            sync();
+          }
+          drawList(); ctx.changed();
+          scroller.scrollTop = scroller.scrollHeight;
+        } catch (e) {
+          showError(msg, e);
+        } finally {
+          btn.disabled = !input.value.trim();
+        }
+      }
+    }, [input, btn]);
 
-  // Какие реакции получил мой ответ: те же маленькие пилюли «эмодзи + аватарки», без кнопок.
-  function receivedReactions(answerId, list) {
-    return reactionSummary(answerId, list, 'answer_id');
+    // Клавиатура на телефоне: окно занимает только видимую часть экрана, поэтому поле ввода — над клавиатурой.
+    var vv = window.visualViewport;
+    function fit() {
+      if (!vv) return;
+      ov.style.top = Math.round(vv.offsetTop) + 'px';
+      ov.style.bottom = 'auto';
+      ov.style.height = Math.round(vv.height) + 'px';
+    }
+    function onKey(ev) { if (ev.key === 'Escape' && !AM) { ev.stopPropagation(); close(); } }
+    function close() {
+      if (S.thread !== th) return;
+      S.thread = null;
+      closeAMenu();
+      if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
+      document.removeEventListener('keydown', onKey, true);
+      ov.remove();
+      if (!document.querySelector('.kc-overlay')) document.body.classList.remove('pf-lock');
+      ctx.changed();
+      if (back && back.isConnected && back.focus) { try { back.focus({ preventScroll: true }); } catch (e) { /* ничего */ } }
+    }
+    var th = { close: close, redraw: function () { if (!AM || !sheet.contains(AM.node)) drawList(); }, answerId: a.id };
+    S.thread = th;
+    ov.addEventListener('click', function (ev) { if (ev.target === ov) close(); });
+    document.addEventListener('keydown', onKey, true);
+    if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit(); }
+    scroller.append(drawOrig(), el('h2', { class: 'th-title', id: 'th-title', tabindex: '-1', text: 'Обсуждение' }), list);
+    sheet.append(
+      el('span', { class: 'kb-grip', 'aria-hidden': 'true' }),
+      el('button', { type: 'button', class: 'kb-close', 'aria-label': 'Закрыть', text: '×', onclick: close }),
+      scroller, editBar, msg, form);
+    ov.appendChild(sheet);
+    document.body.appendChild(ov);
+    document.body.classList.add('pf-lock');
+    drawList();
+    sync();
+    if (focusInput) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+    else { var h = sheet.querySelector('#th-title'); if (h) h.focus({ preventScroll: true }); }
+    scroller.scrollTop = focusInput ? scroller.scrollHeight : 0;
   }
 
   /* ---------- знаки зодиака и гороскоп ---------- */
@@ -1555,7 +1646,7 @@
   async function loadComments(answers) {
     var ids = answers.map(function (a) { return a.id; });
     if (!ids.length) return [];
-    var r = await sb.from('comments').select('id, answer_id, user_id, body, created_at').in('answer_id', ids).order('created_at', { ascending: true });
+    var r = await sb.from('comments').select('id, answer_id, user_id, body, created_at, edited_at, hidden_at').in('answer_id', ids).order('created_at', { ascending: true });
     if (r.error) throw r.error;
     return r.data || [];
   }
@@ -1812,6 +1903,7 @@
       var a = document.getElementById('answer-sect');
       if (a && myAnswer() && !S.editing) { if (busy(a)) S.stale = true; else keepFocus(a, function () { fillAnswer(a); }); }
       else if (a && !hadMine && myAnswer()) fillAnswer(a);
+      if (S.thread) S.thread.redraw();
     } catch (e) {
       /* тихо: следующая попытка при новом событии или через минуту */
     } finally {
@@ -2948,57 +3040,86 @@
     }, [el('span', { class: 'mi-ico', 'aria-hidden': 'true' }, [window.Icons ? Icons.el(icon) : '']), el('span', { text: text })]);
   }
 
-  // Свой ответ скрыт (модератором или потому что аккаунт ограничен) — видят только автор и модератор.
-  function hiddenNote(a) {
-    var vis = a && window.Friends && a.visibility ? window.Friends.visLine(a.visibility, async function (v) {
-      var r = await sb.rpc('set_answer_visibility', { p_answer: a.id, p_visibility: v });
-      if (r.error) throw r.error;
-      a.visibility = v;
-      toast('Видят: ' + window.Friends.VIS_NAME[v]);
-    }) : null;
-    if (!a || !a.hidden_at) return vis;
-    return el('div', {}, [el('p', { class: 'hidden-note', text: 'Скрыт: этот ответ видят только ты и модератор.' }), vis]);
+  // Откуда берутся реакции и комментарии ответов дня (Вопрос или Слово). changed() — перерисовать карточки.
+  function dayCtx() {
+    var k = S.kind;
+    return {
+      kind: k, prompt: S.kd[k].today && S.kd[k].today.text,
+      reactions: function () { return S.kd[k].reactions; },
+      comments: function () { return S.kd[k].comments; },
+      creacts: function () { return S.kd[k].commentReactions; },
+      changed: function () {
+        if (S.kind !== k) return;
+        var f = document.getElementById('friends'), a = document.getElementById('answer-sect');
+        if (f && !busy(f)) keepFocus(f, function () { fillFriends(f); });
+        if (a && myAnswer() && !S.editing && !busy(a)) keepFocus(a, function () { fillAnswer(a); });
+      }
+    };
   }
 
-  function myAnswerCard(mine, sect) {
-    var mode = null; // null — закрыто, 'menu' — действия, 'confirm' — подтверждение удаления
-    var anchor = el('div', { class: 'menu-anchor' });
+  // Меню своего ответа: «Изменить», «Скопировать», «Кто видит ответ», «Удалить» (с подтверждением).
+  // Правка и удаление монет и опыта второй раз не дают: награда за день записана в базе один раз.
+  function ownAnswerMenu(mine, sect, card, zone, ev) {
     var edited = mine.updated_at && Math.abs(new Date(mine.updated_at) - new Date(mine.created_at)) > 5000;
-
-    function draw() {
-      anchor.replaceChildren();
-      if (mode === 'menu') {
-        anchor.appendChild(el('div', { class: 'menu', role: 'menu', 'aria-label': 'Действия с ответом' }, [
-          el('p', { class: 'menu-meta', text: 'Отправлен сегодня в ' + timeLabel(mine.created_at) + (edited ? ' · изменён' : '') }),
+    openAMenu(card, zone, 'Действия с твоим ответом', function (m) {
+      function main() {
+        m.set([
+          menuMeta('Отправлен сегодня в ' + timeLabel(mine.created_at) + (edited ? ' · изменён' : '')),
           menuItem('edit', 'Изменить', function () {
-            closePicker();
+            m.close();
             S.editing = true; S.draft = mine.body;
             fillAnswer(sect);
             if (S.kind === 'fill') updateBlank(mine.body);
             var t = sect.querySelector('#answer');
             if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
           }),
-          menuItem('copy', 'Скопировать', async function () {
-            closePicker();
-            toast((await copyText(mine.body)) ? 'Скопировано' : 'Не получилось скопировать');
-          }),
-          menuItem('trash', 'Удалить', function () { mode = 'confirm'; draw(); }, 'danger')
-        ]));
-      } else if (mode === 'confirm') {
+          menuItem('copy', 'Скопировать', async function () { m.close(); toast((await copyText(mine.body)) ? 'Скопировано' : 'Не получилось скопировать'); }),
+          window.Friends && mine.visibility ? menuItem('eye', 'Кто видит ответ', function () { m.set(vis()); }) : null,
+          menuSep(),
+          menuItem('trash', 'Удалить', function () { m.set(confirm()); }, 'danger')
+        ]);
+      }
+      function vis() {
+        var F = window.Friends;
+        return [menuMeta('Кто видит ответ')].concat(F.visOptions(mine.visibility).map(function (v) {
+          var on = v[0] === mine.visibility;
+          return el('button', {
+            type: 'button', role: 'menuitemradio', 'aria-checked': String(on), class: 'menu-item vis' + (on ? ' on' : ''),
+            onclick: async function (e2) {
+              e2.stopPropagation();
+              m.close();
+              if (on) return;
+              var old = mine.visibility;
+              mine.visibility = v[0];
+              fillAnswer(sect);
+              try {
+                var r = await sb.rpc('set_answer_visibility', { p_answer: mine.id, p_visibility: v[0] });
+                if (r.error) throw r.error;
+                toast('Видят: ' + F.VIS_NAME[v[0]]);
+              } catch (e) {
+                mine.visibility = old;
+                fillAnswer(sect);
+                toast(e && /no_company/.test(e.message || '') ? 'Ты не в компании' : 'Не получилось поменять');
+              }
+            }
+          }, [el('span', { class: 'mi-ico', 'aria-hidden': 'true' }, [on ? ico('check') : '']), el('span', { class: 'mi-txt' }, [el('b', { text: v[1] }), el('span', { class: 'muted', text: v[2] })])]);
+        }));
+      }
+      function confirm() {
         var msg = el('p', { class: 'msg', role: 'status' });
-        anchor.appendChild(el('div', { class: 'menu confirm', role: 'alertdialog', 'aria-label': 'Удалить ответ?' }, [
+        return [
           el('p', { class: 'menu-q', text: 'Удалить ответ? Реакции и комментарии к нему тоже удалятся.' }),
           el('div', { class: 'row' }, [
             el('button', {
               type: 'button', class: 'btn danger', text: 'Удалить',
-              onclick: async function (ev) {
-                ev.stopPropagation();
-                var b = ev.currentTarget;
+              onclick: async function (e2) {
+                e2.stopPropagation();
+                var b = e2.currentTarget;
                 b.disabled = true;
                 try {
                   var r = await sb.from('answers').delete().eq('id', mine.id).eq('user_id', S.userId);
                   if (r.error) throw r.error;
-                  closePicker();
+                  m.close();
                   S.editing = false; S.draft = '';
                   await loadDay();
                   updateStreakChip();
@@ -3013,63 +3134,53 @@
                 }
               }
             }),
-            el('button', { type: 'button', class: 'btn', text: 'Отмена', onclick: function (ev) { ev.stopPropagation(); closePicker(); } })
+            el('button', { type: 'button', class: 'btn', text: 'Отмена', onclick: function (e2) { e2.stopPropagation(); m.close(); } })
           ]),
           msg
-        ]));
+        ];
       }
-      var first = anchor.querySelector('button');
-      if (first) first.focus();
-    }
+      main();
+    }, { returnFocus: zone, x: ev && ev.clientX || null, y: ev && ev.clientY || null });
+  }
 
-    function toggle() {
-      if (mode) { closePicker(); return; }
-      closePicker();
-      mode = 'menu';
-      openPicker = function () { mode = null; draw(); flushStale(); };
-      draw();
-    }
-
-    var mcb = commentBlock(mine.id, S.comments, S.commentReactions, true);
+  // Главная карточка после ответа: дата, «Предложить», вопрос, тонкая черта, «Твой ответ» и справа — кто видит,
+  // текст ответа с реакциями справа, два последних комментария. Нажатие на «Твой ответ» — меню.
+  function myAnswerCard(mine, sect) {
     var isFill = S.kind === 'fill';
-    var body = isFill
-      ? fillSentence(S.today && S.today.text, mine.body, 'qtext ans-body')
-      : answerBody(mine.body, S.kind, S.today && S.today.text);
-    body.setAttribute('tabindex', '0');
-    body.setAttribute('role', 'button');
-    body.setAttribute('aria-haspopup', 'menu');
-    body.setAttribute('title', 'Нажми, чтобы изменить, скопировать или удалить');
-    var card = isFill
-      ? el('div', { class: 'card qcard ans mine tappable fill-top' }, [
-          qhead(S.today.day, 'fill'),
-          body,
-          authorLine('fill', S.today.id),
-          el('p', { class: 'saved-line', text: '✓ Твой ответ сохранён' }),
-          hiddenNote(mine),
-          anchor,
-          actionsRow(receivedReactions(mine.id, S.reactions), mcb),
-          mcb
-        ])
-      : el('div', { class: 'card qcard ans mine tappable q-top' }, [
-          qhead(S.today.day, 'question'),
-          el('p', { class: 'qtext q-accent', text: S.today.text }),
-          authorLine('question', S.today.id),
-          body,
-          hiddenNote(mine),
-          anchor,
-          actionsRow(receivedReactions(mine.id, S.reactions), mcb),
-          mcb
-        ]);
-    card.addEventListener('click', function (ev) {
-      if (ev.target.closest('button, a, input, textarea, form, .reacts, .comments, .menu, .act-row')) return;
-      var sel = window.getSelection ? String(window.getSelection()) : '';
-      if (sel) return; // человек выделяет текст — меню не мешаем
+    var ctx = dayCtx();
+    var F = window.Friends;
+    var rx = rxChips(rxTarget(mine.id, ctx.reactions, 'answer'), true);
+    var label = el('div', { class: 'my-label' }, [
+      el('span', { class: 'my-lbl', text: isFill ? 'Твой вариант' : 'Твой ответ' }),
+      F && mine.visibility ? el('span', { class: 'my-vis', text: 'Видят: ' + (F.VIS_NAME[mine.visibility] || mine.visibility) }) : null
+    ]);
+    var zone = el('div', {
+      class: 'my-zone', tabindex: '0', role: 'button', 'aria-haspopup': 'menu',
+      'aria-label': (isFill ? 'Твой вариант: ' : 'Твой ответ: ') + String(mine.body).slice(0, 120) + '. Открыть действия'
+    }, isFill
+      ? [label, rx]
+      : [label, el('div', { class: 'ans-main' }, [answerBody(mine.body, S.kind), rx])]);
+    var card = el('div', { class: 'card qcard ans mine ' + (isFill ? 'fill-top' : 'q-top') }, [
+      qhead(S.today.day, isFill ? 'fill' : 'question'),
+      isFill ? fillSentence(S.today && S.today.text, mine.body, 'qtext ans-body my-fill') : el('p', { class: 'qtext q-accent', text: S.today.text }),
+      authorLine(isFill ? 'fill' : 'question', S.today.id),
+      el('hr', { class: 'divider my-div', 'aria-hidden': 'true' }),
+      zone,
+      mine.hidden_at ? el('p', { class: 'hidden-note', text: 'Скрыт: этот ответ видят только ты и модератор.' }) : null,
+      cmtPeek(mine, ctx)
+    ]);
+    function open(ev) {
+      if (selecting()) return;
       ev.stopPropagation();
-      toggle();
+      ownAnswerMenu(mine, sect, card, zone, ev);
+    }
+    card.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (t.closest('button, a, input, textarea, .menu, .rx, .cmt-peek')) return;
+      if (!t.closest('.my-zone, .my-fill')) return;
+      open(ev);
     });
-    body.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); toggle(); }
-    });
+    zone.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(ev); } });
     return card;
   }
 
@@ -3079,54 +3190,57 @@
     return el('span', { class: 'chip' + (pending ? ' pending' : '') }, kids);
   }
 
-  // Меню «⋯» у чужого ответа: «Пожаловаться».
-  function otherAnswerMenu(a, p) {
-    var anchor = el('div', { class: 'menu-anchor menu-right' });
-    var open = false;
-    function draw() {
-      anchor.replaceChildren();
-      if (!open) return;
-      anchor.appendChild(el('div', { class: 'menu', role: 'menu', 'aria-label': 'Действия с ответом' }, [
-        menuItem('flag', 'Пожаловаться', function () {
-          closePicker();
-          if (window.Moderation) window.Moderation.report('answer', a.id, p.display_name);
-        })
-      ]));
-    }
-    var button = el('button', {
-      type: 'button', class: 'ans-more', 'aria-label': 'Ещё', 'aria-haspopup': 'menu',
-      onclick: function (ev) {
-        ev.stopPropagation();
-        if (open) { closePicker(); return; }
-        closePicker();
-        open = true;
-        openPicker = function () { open = false; draw(); flushStale(); };
-        draw();
-      }
-    }, [window.Icons ? Icons.el('more') : '⋯']);
-    return { button: button, anchor: anchor };
+  // Меню чужого ответа: «Ответить», «Скопировать», «Реакция», под чертой — «Пожаловаться».
+  function otherAnswerMenu(a, ctx, card, anchor, t, ev, focusEl) {
+    var p = profileOf(a), name = p.display_name || 'Без имени';
+    openAMenu(card, anchor, 'Действия с ответом: ' + name, function (m) {
+      m.set([
+        menuItem('reply', 'Ответить', function () { openThread(a, ctx, true); }),
+        menuItem('copy', 'Скопировать', async function () { m.close(); toast((await copyText(a.body)) ? 'Скопировано' : 'Не получилось скопировать'); }),
+        menuItem('smile', 'Реакция', function () { m.set([rxGrid(t)]); }),
+        menuSep(),
+        menuItem('flag', 'Пожаловаться', function () { m.close(); if (window.Moderation) window.Moderation.report('answer', a.id, name); }, 'report')
+      ]);
+    }, { returnFocus: focusEl || anchor, x: ev && ev.clientX || null, y: ev && ev.clientY || null });
   }
 
-  function ansCard(a, isMine) {
-    var p = profileOf(a);
-    var bar = isMine ? receivedReactions(a.id, S.reactions) : reactionBar(a.id, S.reactions);
-    var cb = commentBlock(a.id, S.comments, S.commentReactions, isMine);
-    var more = isMine ? null : otherAnswerMenu(a, p);
-    var li = el('li', { class: 'card ans' + (isMine ? ' mine' : '') }, [
+  // Карточка ответа в ленте (и в истории дня): аватарка, имя, время; текст и реакции справа; два последних комментария.
+  // Нажатие на чужой ответ — меню; двойное — ❤️.
+  function ansCard(a, ctx, tag) {
+    var p = profileOf(a), isMine = a.user_id === S.userId, name = p.display_name || 'Без имени';
+    var t = rxTarget(a.id, ctx.reactions, 'answer');
+    var rx = rxChips(t, isMine);
+    var body = answerBody(a.body, ctx.kind, ctx.prompt);
+    var main = el('div', { class: 'ans-main' }, [body, rx]);
+    if (!isMine) {
+      body.setAttribute('tabindex', '0');
+      body.setAttribute('role', 'button');
+      body.setAttribute('aria-haspopup', 'menu');
+      body.setAttribute('aria-label', 'Ответ: ' + name + ' — ' + String(a.body).slice(0, 120) + '. Открыть действия');
+    }
+    var li = el(tag || 'li', { class: (tag ? 'ans' : 'card ans') + (isMine ? ' mine' : ' atap') }, [
       el('div', { class: 'ans-head' }, [
         person(a.user_id, [
-          avatar(p.display_name, p.color, false, p.avatar),
-          el('span', { class: 'ans-name', text: isMine ? (p.display_name || 'Ты') + ' (ты)' : (p.display_name || 'Без имени') })
-        ], { cls: 'ans-who', label: 'Профиль: ' + (p.display_name || 'без имени') }),
-        el('span', { class: 'ans-time', text: timeLabel(a.created_at) }),
-        more ? more.button : null
+          avatar(name, p.color, false, p.avatar),
+          el('span', { class: 'ans-name', text: isMine ? name + ' (ты)' : name })
+        ], { cls: 'ans-who', label: 'Профиль: ' + name }),
+        el('span', { class: 'ans-time', text: timeLabel(a.created_at) })
       ]),
-      more ? more.anchor : null,
-      answerBody(a.body, S.kind, S.today && S.today.text),
-      actionsRow(bar, cb),
-      cb
+      main,
+      cmtPeek(a, ctx)
     ]);
-    if (!isMine) onDoubleTap(li, function () { heartBurst(li); bar.quick('heart'); });
+    if (isMine) return li;
+    function open(ev) {
+      if (selecting()) return;
+      ev.stopPropagation();
+      otherAnswerMenu(a, ctx, li, main, t, ev, body);
+    }
+    li.addEventListener('click', function (ev) {
+      if (ev.target.closest('button, a, input, textarea, .menu, .rx, .cmt-peek')) return;
+      open(ev);
+    });
+    body.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(ev); } });
+    onDoubleTap(li, function () { closeAMenu(); heartBurst(li); rx.quick('heart'); });
     return li;
   }
 
@@ -3152,10 +3266,12 @@
       var reveal = S.revealNext && !reduceMotion;
       var hasF = others.some(function (a) { return a.is_friend; }), hasO = others.some(function (a) { return !a.is_friend; });
       var list = el('ul', { class: 'list' });
-      var lastF = null;
+      var lastF = null, ctx = dayCtx();
+      var hint = ansHint();
+      if (hint) list.appendChild(hint);
       others.forEach(function (a, i) {
         if (hasF && hasO && lastF !== !!a.is_friend) { list.appendChild(el('li', { class: 'feed-sep', text: a.is_friend ? ((S.extra && S.extra.company) ? 'Друзья и компания' : 'Друзья') : 'Остальные' })); lastF = !!a.is_friend; }
-        var li = ansCard(a, false);
+        var li = ansCard(a, ctx);
         if (reveal) { li.classList.add('rise'); li.style.setProperty('--i', i); }
         list.appendChild(li);
       });
@@ -3645,27 +3761,17 @@
         // имена людей не из моего списка — из базы (только тех, чей текст мне виден)
         await loadPeople([r.data, dayComments, dayReactions, dayCR]);
         r.data.forEach(function (a) { if ((!a.profiles || !a.profiles.display_name) && S.people && S.people[a.user_id]) a.profiles = S.people[a.user_id]; });
-        body.replaceChildren();
-        if (!r.data.length) body.appendChild(el('p', { class: 'muted', text: 'В этот день никто не ответил.' }));
-        r.data.forEach(function (a) {
-          var p = profileOf(a);
-          var isMine = a.user_id === S.userId;
-          var abar = isMine ? receivedReactions(a.id, dayReactions) : reactionBar(a.id, dayReactions);
-          var acb = commentBlock(a.id, dayComments, dayCR, isMine);
-          var item = el('div', { class: 'ans' }, [
-            el('div', { class: 'ans-head' }, [
-              person(a.user_id, [
-                avatar(p.display_name, p.color, true, p.avatar),
-                el('span', { class: 'ans-name', text: (p.display_name || 'Без имени') + (isMine ? ' (ты)' : '') })
-              ], { cls: 'ans-who', label: 'Профиль: ' + (p.display_name || 'без имени') })
-            ]),
-            answerBody(a.body, kind, q.q_text),
-            actionsRow(abar, acb),
-            acb
-          ]);
-          if (!isMine) onDoubleTap(item, function () { heartBurst(item); abar.quick('heart'); });
-          body.appendChild(item);
-        });
+        var ctx = {
+          kind: kind, prompt: q.q_text,
+          reactions: function () { return dayReactions; }, comments: function () { return dayComments; }, creacts: function () { return dayCR; },
+          changed: function () { if (!busy(body)) draw(); }
+        };
+        function draw() {
+          body.replaceChildren();
+          if (!r.data.length) body.appendChild(el('p', { class: 'muted', text: 'В этот день никто не ответил.' }));
+          r.data.forEach(function (a) { body.appendChild(ansCard(a, ctx, 'div')); });
+        }
+        draw();
       } catch (e) {
         d.dataset.loaded = '';
         body.replaceChildren();

@@ -1,7 +1,7 @@
 // Модерация через сайт и прямые запросы к API (30.11), ТОЛЬКО тестовый проект Supabase.
 // Трое: A (old-friend@ethereal.email), B (b-friend@ethereal.email), M — модератор (admin@test.invalid).
 // Блокировка из мини-профиля → ответы не видны в обе стороны, B не может вызвать A на дуэль → «Блокировки» → разблокировать;
-// жалоба из меню «⋯» у ответа → «Спасибо, мы посмотрим»; обычный человек не читает жалобы/журнал/модераторов и не делает себя модератором;
+// жалоба из меню ответа (нажатие на ответ) → «Спасибо, мы посмотрим»; обычный человек не читает жалобы/журнал/модераторов и не делает себя модератором;
 // модератор: «Модерация» → жалоба (видно, кто пожаловался) → «Скрыть» (виден только автору) → «Решённые» → «Вернуть»;
 // «Предупредить» → у A окно при входе → «Понятно»; «Ограничить» → A не пишет комментарии, не создаёт комнату, ответ скрыт; снять ограничение.
 // Запуск: node server.js &   NODE_USE_ENV_PROXY=1 TEST_SUPABASE_URL=… TEST_SUPABASE_KEY=… TS_KEY=1x00000000000000000000AA node moderation-flow.js
@@ -87,19 +87,19 @@ async function toProfile(p) { await p.locator('.bn-item', { hasText: 'Профи
   await A.waitForSelector('.md-blocks-card :text("Ты никого не блокировал")', { timeout: 15000 });
   ok(await seeAnswer(A, USERS.B.id) === 1, '2 разблокировал — ответ B снова виден');
 
-  // 3. B жалуется на ответ A через «⋯»
+  // 3. B жалуется на ответ A через меню ответа
   await reload(B);
-  await B.waitForSelector('.ans .ans-more', { timeout: 15000 });
+  await B.waitForSelector('.ans.atap .ans-body', { timeout: 15000 });
   const card = B.locator('.ans', { hasText: USERS.A.name }).first();
-  await card.locator('.ans-more').click();
-  await B.click('.menu .menu-item:has-text("Пожаловаться")');
+  await card.locator('.ans-body').click();
+  await B.click('.amenu .menu-item:has-text("Пожаловаться")');
   await B.waitForSelector('.md-sheet .md-reason');
   await B.locator('.md-reason', { hasText: 'Оскорбления' }).click();
   await B.fill('#rep-note', 'Проверка жалобы');
   await shot(B, '4_report');
   await B.click('.md-sheet .btn.primary');
   await B.waitForSelector('.md-sheet h2:text("Спасибо, мы посмотрим")', { timeout: 15000 });
-  ok(true, '3 жалоба из меню «⋯» у ответа → «Спасибо, мы посмотрим»');
+  ok(true, '3 жалоба из меню ответа → «Спасибо, мы посмотрим»');
   await B.click('.md-sheet .btn.primary');
 
   // 4. Обычный человек не читает жалобы, журнал, модераторов; модератором себя не сделать
