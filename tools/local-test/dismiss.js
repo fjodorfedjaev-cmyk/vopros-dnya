@@ -6,6 +6,8 @@ const q = (sql) => execFileSync('psql', ['-h', '/tmp', '-p', '5433', '-U', 'post
 // я — админ (у него в «Новой комнате» есть «Тестовая, с ботами»), друг — первый из остальных
 const me = q('select user_id from public.admins limit 1');
 const friend = q(`select id from public.profiles where id <> '${me}' order by created_at limit 1`);
+// комната «Дурака» от прошлого запуска не должна мешать («Ты уже в другой комнате»): тестовые комнаты в локальной базе убираем
+q('delete from public.durak_players where room_id in (select id from public.durak_rooms where test); delete from public.durak_rooms where test');
 const day = '2026-11-18', t = '2026-11-18T08:00:00Z';
 const tables = {
   answers: [

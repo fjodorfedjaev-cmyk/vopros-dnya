@@ -121,12 +121,14 @@ const toast = async (p) => ((await p.locator('.toast').textContent().catch(() =>
 
   ok(!(await p.locator('.mk-check, .mk-pop-reset').count()), 'фильтра редкостей (галочек) нет');
 
-  // 8. коллекция + сортировка вместе; нажатие на сортировку закрывает открытое окошко
+  // 8. окошко открыто: первое нажатие мимо (даже по «Цене») только закрывает его, второе — включает сортировку (docs/site.md)
   await chip(p, 0).click(); await B.sleep(150);
+  const popWas = await p.locator('.mk-pop').count();
+  await chip(p, PRICE).click(); await B.sleep(200);
+  ok(popWas === 1 && (await p.locator('.mk-pop').count()) === 0 && (await chipText(p, PRICE)) === 'Цена ⇅', 'окошко было открыто, нажал «Цена» — окошко только закрылось, сортировка не включилась');
   await chip(p, PRICE).click(); await B.sleep(200);
   first = await names(p, 4);
-  ok((await p.locator('.mk-pop').count()) === 0 && (await chipText(p, PRICE)) === 'Цена ↓' && first.join(',') === 'Трамплин,Ракета,Кубок,Монета',
-    'окошко было открыто, нажал «Цена» — закрылось и включилось «Цена ↓»');
+  ok((await chipText(p, PRICE)) === 'Цена ↓' && first.join(',') === 'Трамплин,Ракета,Кубок,Монета', 'второе нажатие — «Цена ↓»: ' + first.join(', '));
   // 8б. самое широкое состояние: «Начало» и обе сортировки — один ряд
   await chip(p, RAR).click();
   await chip(p, 0).click(); await p.locator('.mk-pop .mk-pop-row', { hasText: 'Начало' }).click(); await B.sleep(150);
